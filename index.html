@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Point of Contact</title>
+  <script type="module" crossorigin src="/point-of-contact/assets/main-BfNTmMCw.js"></script>
+  <link rel="modulepreload" crossorigin href="/point-of-contact/assets/700-D13WXz2E.js">
+  <link rel="stylesheet" crossorigin href="/point-of-contact/assets/700-PRfQtC_V.css">
+  <link rel="stylesheet" crossorigin href="/point-of-contact/assets/main-CSInZq94.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="loading">Loading map…</div>
+
+  <div id="topbar">
+    <div class="panel stack">
+      <span class="label" id="place"></span>
+      <span class="num"><span id="time"></span> <span class="sub" id="period"></span></span>
+      <span class="sub" id="day"></span>
+    </div>
+    <div class="panel stack">
+      <span class="label">People</span>
+      <span class="num" id="people"></span>
+      <span class="sub" id="moving"></span>
+    </div>
+    <div class="panel stack" id="points-panel">
+      <span class="label">Points</span>
+      <span class="num" id="points"></span>
+      <span class="sub" id="points-sub">Patient zero costs points</span>
+    </div>
+    <div class="panel stack" id="infected-panel" hidden>
+      <span class="label" id="infected-label">Infected</span>
+      <span class="num"><span class="hot-dot"></span><span id="infected"></span></span>
+      <span class="sub" id="infected-sub"></span>
+    </div>
+    <div class="panel stack meter" id="suspicion-panel" hidden>
+      <span class="label row"><span>Suspicion</span><span class="val" id="suspicion-val"></span></span>
+      <div class="bar"><div class="fill amber" id="suspicion-bar"></div></div>
+      <span class="sub" id="suspicion-sub"></span>
+    </div>
+    <div class="panel stack meter" id="vaccine-panel" hidden>
+      <span class="label row"><span>Vaccine</span><span class="val" id="vaccine-val"></span></span>
+      <div class="bar"><div class="fill blue" id="vaccine-bar"></div></div>
+      <span class="sub" id="vaccine-sub"></span>
+    </div>
+    <button id="gear" class="ib" aria-label="Pause menu" title="Pause menu (Esc)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+    </button>
+  </div>
+  <div id="pz-prompt" class="panel"><b>Pick patient zero.</b> Click anyone on the map, then <b>Make patient zero</b> on their card.<br><span class="sub">Busy people spread it faster but cost more points; someone who stays home is cheap but slow.</span></div>
+  <div id="events" hidden></div>
+  <div id="toasts"></div>
+
+  <aside id="person-card" class="panel" hidden></aside>
+
+  <button id="skill-btn" hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M12 12L6 16.8M12 12l6 4.8"/></svg>
+    <span>Skill tree · <span id="skill-pts">0</span> pts</span>
+  </button>
+
+  <div id="abilities" hidden></div>
+  <button id="results-btn" hidden>Results</button>
+
+  <div id="controls">
+    <span class="panel speed-label" id="speed-label"></span>
+    <div id="view" role="radiogroup" aria-label="Show people"></div>
+    <div id="speed"></div>
+  </div>
+
+  <div id="hint" class="panel">Scroll to zoom · hold middle mouse and drag to tilt and turn · left-drag to move · click a dot to see who it is · Space pauses</div>
+  <div id="attribution" class="panel"></div>
+  <div id="ticker" class="panel"><span class="tag">NEWS</span><div id="ticker-items"></div></div>
+
+  <section id="skill-tree" hidden aria-label="Skill tree"></section>
+  <section id="menu" hidden></section>
+  <section id="end" hidden aria-live="polite"></section>
+</body>
+</html>
