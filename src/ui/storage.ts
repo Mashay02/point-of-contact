@@ -29,6 +29,10 @@ export interface Profile {
   tutorialDone?: boolean;
   /** Maps won at least once (each opens the next). */
   mapsWon?: string[];
+  /** Best result on each map: score, stars and the difficulty it was on. */
+  mapBest?: Record<string, { score: number; stars: number; difficulty: DifficultyId }>;
+  /** Challenges completed (see sim/challenges.ts). */
+  challenges?: string[];
 }
 
 export function loadProfile(): Profile {
@@ -66,12 +70,19 @@ export function unlockSkill(p: Profile, id: string): boolean {
 }
 
 /** Record a finished game. Returns what it changed, for the end screen. */
-export function recordGame(p: Profile, difficulty: DifficultyId, won: boolean, score: Score, mapId: string) {
+export function recordGame(p: Profile, difficulty: DifficultyId, won: boolean, score: Score, mapId: string, met: { id: string; points: number }[] = []) {
   p.games++;
+  // Challenges pay out once each.
+  const fresh = met.filter((c) => !(p.challenges ?? []).includes(c.id));
+  p.challenges = [...(p.challenges ?? []), ...fresh.map((c) => c.id)];
+  p.unlockPoints += fresh.reduce((n, c) => n + c.points, 0);
+  const mb = (p.mapBest ??= {});
+  if (!mb[mapId] || score.total > mb[mapId].score) mb[mapId] = { score: score.total, stars: Math.max(score.stars, mb[mapId]?.stars ?? 0), difficulty };
+  else if (score.stars > mb[mapId].stars) mb[mapId].stars = score.stars;
   let mapOpened: string | null = null;
   if (won && !(p.mapsWon ?? []).includes(mapId)) {
     p.mapsWon = [...(p.mapsWon ?? []), mapId];
-    mapOpened = MAPS.find((m) => m.after === mapId)?.name ?? null;
+    mapOpened = MAPS.filter((m) => m.after === mapId).map((m) => m.name).join(' and ') || null;
   }
   p.unlockPoints += score.unlockPoints;
   const newBest = score.total > (p.best[difficulty] ?? 0);
@@ -83,7 +94,7 @@ export function recordGame(p: Profile, difficulty: DifficultyId, won: boolean, s
     if (next) opened = next;
   }
   saveProfile(p);
-  return { newBest, opened: opened ? DIFFICULTIES[opened].name : null, mapOpened };
+  return { newBest, opened: opened ? DIFFICULTIES[opened].name : null, mapOpened, challenges: fresh.map((c) => c.id) };
 }
 
 export interface Settings {
@@ -99,7 +110,7 @@ export interface Settings {
   unlockAllMaps: boolean;
 }
 
-const DEFAULTS: Settings = { hints: true, startSpeed: 1, autosave: true, volume: 0.7, unlockAllMaps: true };
+const DEFAULTS: Settings = { hints: true, startSpeed: 1, autosave: true, volume: 0.7, unlockAllMaps: false };
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }; } catch { return { ...DEFAULTS }; }

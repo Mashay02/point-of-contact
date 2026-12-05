@@ -102,7 +102,37 @@ export interface Disease {
   lethality: number;
 }
 
-export function startingDisease(name: string): Disease {
+/** A starting disease: the same skill tree, a different opening. */
+export interface Strain {
+  id: StrainId; name: string;
+  /** One line for the new-game screen. */
+  blurb: string;
+  /** Points added to the difficulty's starting points. */
+  points: number;
+  apply: (d: Disease) => void;
+}
+export type StrainId = 'quiet' | 'loud' | 'stray';
+
+export const STRAINS: Strain[] = [
+  { id: 'quiet', name: 'The Whisper', blurb: 'No symptoms and nobody looking. Slow to start, hard to notice. The classic.', points: 0, apply: () => {} },
+  {
+    id: 'loud', name: 'The Blaze', blurb: 'A third more close contacts everywhere and 3 extra points, but one carrier in five falls ill, so doctors notice sooner.', points: 3,
+    apply: (d) => { for (const k of Object.keys(d.contacts) as VenueKind[]) d.contacts[k] *= 1.35; d.symptomChance += 0.2; },
+  },
+  {
+    id: 'stray', name: 'The Stray', blurb: 'Lives in city wildlife: rats carry it between buildings from the start and every animal route is a third stronger, but it passes between people a little less easily.', points: 0,
+    apply: (d) => { d.ratRate += 0.000015; d.animalMult *= 1.3; d.contactRate *= 0.85; d.homeRate *= 0.9; },
+  },
+];
+export const strainOf = (id: string | undefined) => STRAINS.find((s) => s.id === id) ?? STRAINS[0];
+
+export function startingDisease(name: string, strain?: string): Disease {
+  const d = baseDisease(name);
+  strainOf(strain).apply(d);
+  return d;
+}
+
+function baseDisease(name: string): Disease {
   return {
     name,
     // About a 50% chance of passing it to each housemate over a shared night at home.

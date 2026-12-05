@@ -29,6 +29,11 @@ export const MAPS: MapDef[] = [
     blurb: 'Soho, Covent Garden and Holborn. 2.4 × 1.8 km of theatres, offices and crowds.',
   },
   {
+    id: 'manchester-centre', name: 'Manchester', file: 'manchester-centre', after: 'london-westend',
+    people: 14000,
+    blurb: 'Castlefield to Ancoats, the Irwell and the canals. 2.7 × 2.7 km of mills, offices and bars.',
+  },
+  {
     id: 'london-inner', name: 'Inner London', file: 'london-central', after: 'london-westend',
     crop: { cx: 300, cy: 0, halfW: 2500, halfH: 1700 }, people: 25000,
     blurb: 'Hyde Park to the City, across the Thames. 5 × 3.4 km.',

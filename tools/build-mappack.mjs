@@ -131,6 +131,13 @@ for (const el of raw.elements) {
     else if (t.natural === 'water') { if (pts.length >= 6) areas.push({ kind: 'water', pts }); }
     else if (t.waterway) {
       const full = el.geometry.map((g) => [r1(px(g.lon)), r1(py(g.lat))]).flat();
+      // Water that runs underground is not drawn: culverts, and tunnels longer than a bridge
+      // (Manchester's Medlock and Irk, canal tunnels). Short tunnels under a road stay, so canals keep whole.
+      if (t.tunnel && t.tunnel !== 'no') {
+        let len = 0;
+        for (let i = 2; i < full.length; i += 2) len += Math.hypot(full[i] - full[i - 2], full[i + 1] - full[i - 1]);
+        if (t.tunnel === 'culvert' || len > 80) continue;
+      }
       for (const run of clipLine(full, 60)) waterways.push({ kind: t.waterway, w: t.waterway === 'canal' ? 12 : 8, pts: run });
     }
   }

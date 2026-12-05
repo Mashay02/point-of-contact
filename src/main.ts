@@ -4,6 +4,10 @@ import { loadMap, loadMapFile, mapDef } from './data/maps';
 import { MapRenderer } from './render/MapRenderer';
 import { PeopleRenderer } from './render/PeopleRenderer';
 import { TrailRenderer } from './render/TrailRenderer';
+import { AuthorityRenderer } from './render/AuthorityRenderer';
+import { Abilities } from './ui/Abilities';
+import { recapGame } from './sim/recap';
+import { CHALLENGES, challengesMet } from './sim/challenges';
 import { CameraRig } from './render/CameraRig';
 import { PALETTE } from './render/palette';
 import { Simulation } from './sim/Simulation';
@@ -113,10 +117,10 @@ async function start() {
   }
 
   const menus = new Menus({
-    newGame: (name, difficulty, packId) => begin(async () => {
+    newGame: (name, difficulty, packId, strain) => begin(async () => {
       const p = await usePack(packId);
       await say(`Moving ${(p.people ?? 4000).toLocaleString()} people in…`);
-      return new Simulation(p, { targetPeople: p.people ?? 4000, diseaseName: name, difficulty, unlocked: loadProfile().unlocked });
+      return new Simulation(p, { targetPeople: p.people ?? 4000, diseaseName: name, difficulty, strain, unlocked: loadProfile().unlocked });
     }, true),
     openUnlocks: () => { menus.hide(); tree.openForUnlocks(() => menus.show('main')); },
     continueGame: () => begin(async () => {
@@ -201,8 +205,19 @@ async function start() {
     const fog = scene.fog as THREE.Fog;
     fog.near = rig.distance * 1.1;
     fog.far = rig.distance * 3.2 + 600;
-    renderer.render(scene, rig.camera);
+    // Mood for the ambience: calm until suspicion builds, tense as the vaccine nears.
+    const s = game?.sim;
+    sound.setMood(s && s.patientZero >= 0 && !s.outcome
+      ? { playing: true, paused: s.speed === 0, tension: s.detectedAt >= 0 ? 0.35 + 0.65 * (s.vaccine / 100) : 0.3 * (s.suspicion / 100), share: s.infectedCount / s.population }
+      : { playing: false, paused: false, tension: 0, share: 0 });
+    // Paused behind a menu, the tree or the end card, nothing on the map changes: draw it
+    // a couple of times and then leave the graphics card alone until something does.
+    const frozen = !!game && game.sim.speed === 0 && (menus.isOpen || tree.isOpen || !document.getElementById('end')!.hidden);
+    still = frozen ? still + 1 : 0;
+    if (still <= 3) renderer.render(scene, rig.camera);
   }
+  let still = 0;
+  window.addEventListener('resize', () => { still = 0; });
   // One bad frame must not stop the picture for good: report it once and carry on.
   let reported = false;
   renderer.setAnimationLoop(() => {
@@ -221,6 +236,8 @@ async function start() {
 class Game {
   readonly people: PeopleRenderer;
   readonly trail: TrailRenderer;
+  readonly authorities: AuthorityRenderer;
+  readonly abilities: Abilities;
   readonly hud: Hud;
   readonly card: PersonCard;
   private resumeSpeed = 1;
@@ -241,6 +258,9 @@ class Game {
     scene.add(this.people.points, this.people.ring);
     this.trail = new TrailRenderer(sim);
     scene.add(this.trail.group);
+    this.authorities = new AuthorityRenderer(sim, pack);
+    scene.add(this.authorities.points);
+    this.abilities = new Abilities(sim, () => this.menus.isOpen || this.tree.isOpen || !document.getElementById('end')!.hidden);
     this.hud = new Hud(sim, `${pack.name} · ${pack.region}`);
     document.getElementById('infected-label')!.textContent = `Infected · ${sim.disease.name}`;
 
@@ -324,6 +344,7 @@ class Game {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.people.setViewport(size.y, this.rig.camera.fov);
     this.trail.setViewport(size.y, this.rig.camera.fov);
+    this.authorities.setViewport(size.y, this.rig.camera.fov);
   }
 
   startTutorial() {
@@ -357,7 +378,9 @@ class Game {
     sfx(won ? 'win' : 'lose');
     const score = scoreGame(sim);
     const profile = loadProfile();
-    const { newBest, opened, mapOpened } = recordGame(profile, sim.difficulty.id, won, score, sim.pack.id);
+    const { newBest, opened, mapOpened, challenges } = recordGame(profile, sim.difficulty.id, won, score, sim.pack.id, challengesMet(sim));
+    const recap = recapGame(sim);
+    const chDone = CHALLENGES.filter((c) => challenges.includes(c.id));
     const p0 = sim.people[sim.patientZero];
     const pct = Math.round((100 * sim.infectedCount) / sim.population);
     const stars = [1, 2, 3].map((i) => `<span class="star${i <= score.stars ? ' on' : ''}" aria-hidden="true">★</span>`).join('');
@@ -377,8 +400,15 @@ class Game {
           ${score.multiplier !== 1 ? `<div class="t-row"><span>${sim.difficulty.name} difficulty</span><b>×${score.multiplier}</b></div>` : ''}
           <div class="t-row total"><span>Score${newBest ? '<span class="best">New best</span>' : ''}</span><b>${score.total.toLocaleString()}</b></div>
         </div>
+        <div class="recap">
+          <h3>What happened</h3>
+          <ol>${recap.events.map((e) => `<li class="${e.kind}"><span class="d">Day ${e.day}</span><span class="t">${esc(e.text)}</span></li>`).join('')}</ol>
+          <p>${esc(recap.verdict)}</p>
+          ${recap.tip ? `<p class="tip">${esc(recap.tip)}</p>` : ''}
+        </div>
         <div class="earned">
-          <b>+${score.unlockPoints} unlock points</b>
+          <b>+${score.unlockPoints + chDone.reduce((n, c) => n + c.points, 0)} unlock points</b>
+          ${chDone.map((c) => `<span class="ch-done">Challenge complete: ${esc(c.name)} (+${c.points})</span>`).join('')}
           <span class="sub">You have ${profile.unlockPoints} to spend on the skill tree from the main menu.</span>
           ${opened ? `<span class="opened">${opened} difficulty unlocked</span>` : ''}
           ${mapOpened ? `<span class="opened">New map unlocked: ${esc(mapOpened)}</span>` : ''}
@@ -406,6 +436,8 @@ class Game {
     if (sim.outcome && !this.endShown) this.showEnd();
     this.people.update();
     this.trail.update(dt);
+    this.authorities.update();
+    this.abilities.update();
     this.hud.update();
     this.card.update();
     if (!this.rig.follow) this.card.setFollowing(false);

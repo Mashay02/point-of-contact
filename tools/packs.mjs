@@ -16,4 +16,13 @@ export const PACKS = {
     // Simulated people. Real zone 1 has far more; this keeps the game smooth.
     people: 20000,
   },
+  'manchester-centre': {
+    name: 'Manchester city centre',
+    region: 'England',
+    // About 2.65 x 2.67 km: Castlefield to Ancoats, Salford Central to Piccadilly, the Irwell and the canals.
+    bbox: [53.468, -2.262, 53.492, -2.222],
+    // Four smaller requests are kinder to the public server than one big one.
+    tiles: [2, 2],
+    people: 14000,
+  },
 };

@@ -5,7 +5,7 @@ import type { Building } from '../data/mapPack';
 import { buildPopulation, type Activity, type Household, type Person } from './population';
 import { DAY, weekday } from './clock';
 import { hash01, Rng } from './rng';
-import { startingDisease, type Disease } from './disease';
+import { startingDisease, strainOf, type Disease, type StrainId } from './disease';
 import { SKILLS, prerequisites } from './skills';
 import { spreadProfile } from './profile';
 import * as news from './news';
@@ -26,7 +26,18 @@ const CONTACT_STEP = 5;
 export type Via = 'start' | 'contact' | 'street' | 'surface' | 'animal' | 'transport';
 export interface Infection { t: number; by: number; to: number; where: number; edges: Int32Array; via: Via }
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
+
+/** Things the player can do during a game, each on a cooldown. */
+export interface Ability { id: 'surge' | 'lielow' | 'mutate'; name: string; key: string; cost: number; cooldownDays: number; hours: number; desc: string }
+export const ABILITIES: Ability[] = [
+  { id: 'surge', name: 'Super-spreader event', key: 'Q', cost: 5, cooldownDays: 2, hours: 6,
+    desc: 'For six hours every close contact away from home counts double. If nobody has noticed yet, it raises suspicion.' },
+  { id: 'lielow', name: 'Lie low', key: 'W', cost: 4, cooldownDays: 3, hours: 12,
+    desc: 'For twelve hours it spreads half as fast, but suspicion, testing and tracing drop to a third.' },
+  { id: 'mutate', name: 'Mutate', key: 'E', cost: 8, cooldownDays: 3, hours: 0,
+    desc: 'Knocks vaccine research back by 8 points. Only once research has started.' },
+];
 
 const VIAS: Via[] = ['start', 'contact', 'street', 'surface', 'animal', 'transport'];
 
@@ -61,6 +72,8 @@ export interface SaveData {
   found: Uint8Array; isolatedUntil: Float32Array; isolatedCount: number; closedUntil: Float32Array; closedCount: number; closures: number;
   reportAt: Float32Array; clusterCount: Int32Array; traceQueue: Int32Array;
   deathCount: number; deathAt: Float32Array; errands: [number, number][]; errandPlace: Int32Array;
+  strain: string; abilityReady: number[]; surgeUntil: number; lowUntil: number;
+  shareAtDetect: number; firstClosureAt: number; peakIsolated: number; abilitiesUsed: number;
 }
 
 /** A line in the news ticker; pts is any points it earned. */
@@ -94,6 +107,8 @@ export const SPEEDS = [0, 2.5, 10, 40] as const;
 
 export interface SimOptions {
   seed?: number; targetPeople?: number; startTime?: number; diseaseName?: string;
+  /** Which starting disease (see disease.ts STRAINS). */
+  strain?: string;
   difficulty?: DifficultyId;
   /** Skills the player has unlocked between games. Leave out to allow every skill (tests). */
   unlocked?: string[];
@@ -160,6 +175,20 @@ export class Simulation {
   vaccineStartAt = -1;
   /** Vaccine research, 0 to 100. At 100 the game is lost. */
   vaccine = 0;
+  // ---- for the end-of-game recap
+  /** Share of the map infected when the outbreak was noticed, or -1. */
+  shareAtDetect = -1;
+  firstClosureAt = -1;
+  peakIsolated = 0;
+  abilitiesUsed = 0;
+  // ---- abilities (see ABILITIES)
+  /** Game minute each ability can be used again. */
+  readonly abilityReady = ABILITIES.map(() => 0);
+  surgeUntil = -1;
+  lowUntil = -1;
+  /** People the tracers have just sent home, newest last (for the map; not saved). */
+  readonly traced: { t: number; pid: number }[] = [];
+  readonly strain: StrainId;
   /** How the game ended, once it has. */
   outcome: 'won' | 'lost' | null = null;
   outcomeAt = -1;
@@ -236,8 +265,9 @@ export class Simulation {
     this.targetPeople = opts.targetPeople ?? 4000;
     this.difficulty = DIFFICULTIES[opts.difficulty ?? 'casual'];
     this.unlocked = new Set(opts.unlocked ?? [...SKILLS.keys()]);
-    this.points = this.difficulty.startPoints;
-    this.disease = startingDisease(opts.diseaseName ?? 'Strain 1');
+    this.strain = strainOf(opts.strain).id;
+    this.points = this.difficulty.startPoints + strainOf(this.strain).points;
+    this.disease = startingDisease(opts.diseaseName ?? 'Strain 1', this.strain);
     this.rng = new Rng(seed ^ 0x5eed);
     this.graph = new RoadGraph(pack);
     this.places = buildPlaces(pack, this.graph);
@@ -554,6 +584,41 @@ export class Simulation {
     return true;
   }
 
+  /** Why an ability cannot be used right now, or null if it can. */
+  whyNotAbility(id: Ability['id']): string | null {
+    const i = ABILITIES.findIndex((a) => a.id === id), a = ABILITIES[i];
+    if (!a) return 'Unknown';
+    if (this.patientZero < 0) return 'Pick patient zero first';
+    if (this.outcome) return 'The game is over';
+    if (this.time < this.abilityReady[i]) {
+      const h = Math.ceil((this.abilityReady[i] - this.time) / 60);
+      return h >= 24 ? `Ready in ${Math.ceil(h / 24)} days` : `Ready in ${h} h`;
+    }
+    if (id === 'mutate' && !(this.detectedAt >= 0 && this.time >= this.vaccineStartAt && this.vaccine > 0)) return 'Needs vaccine research under way';
+    if (this.points < a.cost) return `Needs ${a.cost - this.points} more points`;
+    return null;
+  }
+
+  useAbility(id: Ability['id']): boolean {
+    if (this.whyNotAbility(id)) return false;
+    const i = ABILITIES.findIndex((a) => a.id === id), a = ABILITIES[i];
+    this.points -= a.cost;
+    this.abilityReady[i] = this.time + a.cooldownDays * DAY;
+    this.abilitiesUsed++;
+    if (id === 'surge') {
+      this.surgeUntil = this.time + a.hours * 60;
+      this.lowUntil = -1;
+      if (this.detectedAt < 0) this.suspicion = Math.min(99, this.suspicion + 6);
+    } else if (id === 'lielow') {
+      this.lowUntil = this.time + a.hours * 60;
+      this.surgeUntil = -1;
+    } else {
+      this.vaccine = Math.max(0, this.vaccine - 8);
+    }
+    this.say(news.ability(this, id), 0);
+    return true;
+  }
+
   /** A skill bought after the event still counts: it moves what is already under way. */
   private applyLate(before: Disease) {
     const d = this.disease;
@@ -566,7 +631,7 @@ export class Simulation {
   }
 
   private rebuildDisease() {
-    const d = startingDisease(this.disease.name);
+    const d = startingDisease(this.disease.name, this.strain);
     // In the tree's order, not the order bought: some skills set a floor and others add to it,
     // so the same set of skills must always give the same disease.
     for (const [id, e] of SKILLS) if (this.owned.has(id)) e.skill.apply?.(d);
@@ -729,6 +794,7 @@ export class Simulation {
     // Rats and pets: how many neighbouring places have a carrier in them (up to 4 count).
     // While few places are infected, each one tells its neighbours. Once most are, it is
     // quicker for the places that still hold healthy people to look around them instead.
+    const surge = this.time < this.surgeUntil ? 2 : 1, low = this.time < this.lowUntil ? 0.5 : 1;
     const rats = d.ratRate > 0, pets = d.petRate > 0;
     const animals = rats || pets;
     const lookAround = animals && infPlaces.length > wellIndoors;
@@ -812,8 +878,8 @@ export class Simulation {
         if (place.kind === 'home') hOther += d.petRate * d.animalMult * petHits[pl];
       }
 
-      hHere *= this.spreadScale;
-      const total = hHome + hHere + hOther;
+      hHere *= this.spreadScale * surge;
+      const total = (hHome + hHere + hOther) * low;
       const hazard = total * dt;
       if (hazard <= 0 || !this.rng.chance(1 - Math.exp(-hazard))) continue;
       // Who gave it to them, in proportion to the risk from each route.
@@ -875,18 +941,20 @@ export class Simulation {
     // the vaccine gets the same extra days as the Speed score's day to beat.
     const size = Math.max(1, N / 4000);
     const slower = 1 + Math.log2(size) / 8;
+    // Lie low: fewer people at the doctor's, fewer tests, tracers with less to go on.
+    const quiet = this.time < this.lowUntil ? 1 / 3 : 1;
 
     for (let pid = 0; pid < N; pid++) {
       if (this.reportAt[pid] > this.time) continue;
       this.reportAt[pid] = Infinity;
       this.reports++;
-      if (!detected) this.suspicion += (d.reportWeight * this.difficulty.suspicionMult) / Math.sqrt(size);
+      if (!detected) this.suspicion += (quiet * d.reportWeight * this.difficulty.suspicionMult) / Math.sqrt(size);
       else this.traceQueue.push(pid);
     }
 
     if (!detected) {
       // A big enough outbreak gets noticed even with no symptoms: absences, clusters, tests.
-      this.suspicion = Math.min(100, this.suspicion + 25 * share * share * this.difficulty.suspicionMult);
+      this.suspicion = Math.min(100, this.suspicion + quiet * (25 * share * share * this.difficulty.suspicionMult + this.difficulty.sizeNotice * share));
       if (this.suspicion >= 100) this.detect();
     } else {
       if (this.time >= this.vaccineStartAt) {
@@ -895,12 +963,12 @@ export class Simulation {
       }
       const days = (this.time - this.detectedAt) / DAY;
       // Community testing: random people tested every hour, more each day. Infected ones go to the tracers.
-      const tests = Math.floor((8 + 8 * days) * d.testMult * this.difficulty.testMult * size);
+      const tests = Math.floor((8 + 8 * days) * d.testMult * this.difficulty.testMult * size * quiet);
       for (let i = 0; i < tests; i++) {
         const q = this.rng.int(0, N - 1);
         if (this.state[q] !== PState.Away && this.health[q] && !this.found[q]) this.traceQueue.unshift(q);
       }
-      let capacity = Math.floor((4 + 3 * days) * this.difficulty.traceCapMult * d.traceCap * size);
+      let capacity = Math.floor((4 + 3 * days) * this.difficulty.traceCapMult * d.traceCap * size * quiet);
       while (capacity > 0 && this.traceQueue.length) {
         if (this.trace(this.traceQueue.shift()!)) capacity--;
       }
@@ -911,6 +979,7 @@ export class Simulation {
     for (let pid = 0; pid < N; pid++) if (this.found[pid] === 1 && this.time < this.isolatedUntil[pid] && this.health[pid] !== Health.Dead) isolating++;
     for (let pl = 0; pl < this.closedUntil.length; pl++) if (this.closedUntil[pl] > this.time) shut++;
     this.isolatedCount = isolating;
+    if (isolating > this.peakIsolated) this.peakIsolated = isolating;
     this.closedCount = shut;
 
     if (this.infectedCount >= 0.9 * N) this.end('won');
@@ -919,6 +988,7 @@ export class Simulation {
 
   private detect() {
     this.detectedAt = this.time;
+    this.shareAtDetect = this.infectedCount / this.people.length;
     this.vaccineStartAt = this.time + this.disease.testDelayHours * 60;
     this.say(news.detected(this), 0);
     // The people who reported in are where the tracers start.
@@ -936,6 +1006,8 @@ export class Simulation {
       this.found[pid] = 1;
       this.isolatedUntil[pid] = this.time + d.isolateDays * DAY;
       this.isolatedCount++;
+      this.traced.push({ t: this.time, pid });
+      if (this.traced.length > 400) this.traced.splice(0, 200);
       this.onRounds[pid] = 0;
       this.doing[pid] = 'Isolating at home';
       if (!(this.state[pid] === PState.AtPlace && this.place[pid] === this.people[pid].home)) this.travel(pid, this.people[pid].home);
@@ -947,6 +1019,7 @@ export class Simulation {
       this.closedUntil[w] = this.time + d.closeDays * DAY;
       this.closedCount++;
       this.closures++;
+      if (this.firstClosureAt < 0) this.firstClosureAt = this.time;
       this.say(news.closed(this, w), 0);
     }
     // Work back and forward along the trail.
@@ -1078,13 +1151,15 @@ export class Simulation {
       reportAt: this.reportAt.slice(), clusterCount: this.clusterCount.slice(), traceQueue: Int32Array.from(this.traceQueue),
       deathCount: this.deathCount, deathAt: this.deathAt.slice(),
       errands: this.errandQueue.entries(), errandPlace: this.errandPlace.slice(),
+      strain: this.strain, abilityReady: [...this.abilityReady], surgeUntil: this.surgeUntil, lowUntil: this.lowUntil,
+      shareAtDetect: this.shareAtDetect, firstClosureAt: this.firstClosureAt, peakIsolated: this.peakIsolated, abilitiesUsed: this.abilitiesUsed,
     };
   }
 
   /** Rebuild a saved game: a fresh town from the same seed, then the saved state on top. */
   static fromSave(pack: MapPack, d: SaveData): Simulation {
     if (d.v !== SAVE_VERSION) throw new Error('This save is from an older version of the game.');
-    const sim = new Simulation(pack, { seed: d.seed, targetPeople: d.targetPeople, diseaseName: d.diseaseName, difficulty: d.difficulty, unlocked: d.unlocked });
+    const sim = new Simulation(pack, { seed: d.seed, targetPeople: d.targetPeople, diseaseName: d.diseaseName, difficulty: d.difficulty, unlocked: d.unlocked, strain: d.strain });
     if (d.x.length !== sim.population || d.trailTime.length !== sim.trailTime.length || d.closedUntil.length !== sim.places.length) {
       throw new Error('This save does not match the map.');
     }
@@ -1126,6 +1201,9 @@ export class Simulation {
     for (const [id, t] of d.errands) sim.errandQueue.push(id, t);
     sim.errandPlace.set(d.errandPlace);
     for (const [id, t] of d.rounds) sim.roundsQueue.push(id, t);
+    d.abilityReady.forEach((t, i) => { if (i < sim.abilityReady.length) sim.abilityReady[i] = t; });
+    sim.surgeUntil = d.surgeUntil; sim.lowUntil = d.lowUntil;
+    sim.shareAtDetect = d.shareAtDetect; sim.firstClosureAt = d.firstClosureAt; sim.peakIsolated = d.peakIsolated; sim.abilitiesUsed = d.abilitiesUsed;
     return sim;
   }
 

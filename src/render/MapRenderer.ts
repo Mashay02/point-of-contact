@@ -150,7 +150,7 @@ export class MapRenderer {
       // Flat colours: lighter roofs, darker walls shaded by facing, slight per-building variation.
       const n = geo.getAttribute('normal');
       const p = geo.getAttribute('position');
-      const colors = new Float32Array(n.count * 3);
+      const colors = new Uint8Array(n.count * 3); // a byte a channel is plenty, and a quarter of the memory
       const jitter = (Math.imul(b.osm % 2147483647, 2654435761) >>> 0) / 4294967296;
       const tint = 0.92 + jitter * 0.16 + Math.min(b.h, 60) / 300; // taller blocks read a touch brighter
       for (let i = 0; i < n.count; i++) {
@@ -163,10 +163,11 @@ export class MapRenderer {
           const lift = 0.45 + 0.55 * Math.min(1, p.getY(i) / Math.max(b.h, 1));
           tmpColor.copy(side).multiplyScalar((0.75 + 0.5 * Math.max(0, facing)) * lift);
         }
-        colors.set([tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
+        colors[i * 3] = Math.min(255, tmpColor.r * 255); colors[i * 3 + 1] = Math.min(255, tmpColor.g * 255); colors[i * 3 + 2] = Math.min(255, tmpColor.b * 255);
       }
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
       geo.deleteAttribute('uv');
+      geo.deleteAttribute('normal'); // only needed to work out the colours above
       geos.push(geo);
     }
 

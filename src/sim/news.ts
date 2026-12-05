@@ -85,3 +85,9 @@ export function skill(disease: string, name: string) {
 export function firstDeath(sim: Simulation) {
   return `Coroner puzzled by sudden death in ${sim.pack.name}`;
 }
+
+export function ability(sim: Simulation, id: string) {
+  if (id === 'surge') return `Queues round the block in ${sim.pack.name} as everyone turns up at once`;
+  if (id === 'lielow') return `Quiet day in ${sim.pack.name}: "nothing to report", say surgeries`;
+  return 'Lab results "inconsistent", researchers start a batch again';
+}

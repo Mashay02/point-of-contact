@@ -139,7 +139,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
 #skill-btn[hidden] { display: none; }
 /* After "Keep looking" on the end screen: the way back to the results. */
 #results-btn {
-  position: fixed; left: 14px; bottom: 162px; height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 12px;
+  position: fixed; left: 14px; bottom: 226px; height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 12px;
   background: rgba(14, 19, 29, 0.92); color: var(--ink); font: 600 15px Inter, 'Segoe UI', sans-serif; cursor: pointer;
 }
 #results-btn[hidden] { display: none; }
@@ -216,7 +216,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
 #person-card .btn:disabled { opacity: 0.5; cursor: default; }
 
 /* ---- front end: main menu, map select, naming, settings, pause */
-body.in-menu #topbar, body.in-menu #controls, body.in-menu #hint, body.in-menu #ticker, body.in-menu #skill-btn,
+body.in-menu #abilities, body.in-menu #topbar, body.in-menu #controls, body.in-menu #hint, body.in-menu #ticker, body.in-menu #skill-btn,
 body.in-menu #pz-prompt, body.in-menu #toasts, body.in-menu #person-card, body.in-menu #attribution { display: none !important; }
 #hint.off { display: none; }
 #gear { margin-left: auto; pointer-events: auto; height: auto; width: 52px; }
@@ -600,3 +600,77 @@ body.tutorial #pz-prompt { display: none !important; }
 .m-maps { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .m-won { font: 700 10px Inter, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; color: #0b0f16; background: #5fd38d; padding: 2px 6px; border-radius: 4px; }
 .m-card.m-wide { width: min(980px, 100%); }
+
+/* Map bests, challenges and starting diseases on the menu screens. */
+.m-best { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
+.m-stars span { color: rgba(255, 255, 255, 0.18); }
+.m-stars span.on { color: #ffc94d; }
+.m-challenges { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.m-ch { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.m-ch.done { border-color: rgba(95, 211, 141, 0.5); }
+.m-ch-tick { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; color: #5fd38d; flex: none; }
+.m-ch.done .m-ch-tick { border-color: #5fd38d; }
+.m-strains { display: grid; gap: 8px; margin: 6px 0 16px; }
+.m-strain { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.03); color: inherit; font: inherit; cursor: pointer; }
+.m-strain:hover { border-color: rgba(255, 255, 255, 0.35); }
+.m-strain.on { border-color: var(--hot, #ff4d3d); background: rgba(255, 77, 61, 0.1); }
+
+/* The ability bar: three actions on cooldowns, above the skill tree button. */
+#abilities { position: fixed; left: 14px; bottom: 162px; display: flex; gap: 8px; }
+#abilities[hidden] { display: none; }
+.ab { display: flex; align-items: center; gap: 10px; height: 54px; width: 196px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(14, 19, 29, 0.92); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ab:hover:not(:disabled) { border-color: #4a5d82; }
+.ab:disabled { cursor: default; color: var(--sub); }
+.ab:disabled .ab-key { opacity: 0.45; }
+.ab.active { border-color: var(--red); box-shadow: 0 0 0 1px var(--red) inset; color: var(--ink); }
+.ab:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.ab-key { flex: none; width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line); display: grid; place-items: center; font: 700 13px 'Space Grotesk', sans-serif; }
+.ab-text { display: flex; flex-direction: column; min-width: 0; }
+.ab-name { font: 600 13px Inter, 'Segoe UI', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ab-sub { font: 500 11px Inter, 'Segoe UI', sans-serif; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+/* End screen: what happened, and challenges completed. */
+.recap { text-align: left; margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.recap h3 { margin: 0 0 8px; font: 600 12px Inter, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sub); }
+.recap ol { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.recap li { display: flex; gap: 10px; font-size: 13px; }
+.recap li .d { flex: none; width: 52px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.recap li.them .t { color: #8ec5ff; }
+.recap li.end .t { font-weight: 600; }
+.recap p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
+.recap p.tip { color: #ffc94d; }
+.ch-done { display: block; margin-top: 4px; color: #5fd38d; font-weight: 600; }
+
+/* ---- phones and tablets: touch-sized controls, and a layout that fits a narrow screen. */
+@media (pointer: coarse) {
+  #hint { display: none; }
+  #speed button, .ib { min-width: 48px; min-height: 48px; }
+}
+@media (max-width: 900px) {
+  #topbar { gap: 6px; top: 8px; left: 8px; right: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; padding-right: 60px; }
+  #topbar::-webkit-scrollbar { display: none; }
+  #topbar > .panel { flex: 0 0 auto; width: var(--w, 190px); padding: 6px 10px; }
+  #gear { position: fixed; top: 8px; right: 8px; height: 52px; background: var(--panel); }
+  #person-card { left: 8px !important; right: 8px !important; top: auto !important; bottom: 8px !important; width: auto !important; max-height: 55vh !important; z-index: 12; }
+  #abilities { left: 8px; right: 8px; bottom: 132px; }
+  #abilities .ab { flex: 1 1 0; width: auto; min-width: 0; padding: 0 8px; }
+  #abilities .ab-key { display: none; }
+  #skill-btn { left: 8px; bottom: 72px; height: 48px; padding: 0 14px; font-size: 14px; }
+  #results-btn { left: 8px; bottom: 194px; }
+  #controls { right: 8px; bottom: 72px; }
+  #controls .speed-label { display: none; }
+  #ticker { left: 8px !important; right: 8px !important; bottom: 8px; }
+  #attribution { bottom: 46px; right: 8px; font-size: 9px; max-width: 70vw; background: none; border: 0; padding: 0; }
+  #pz-prompt { left: 8px !important; right: 8px !important; top: 96px !important; width: auto !important; transform: none !important; font-size: 13px; }
+  #toasts { top: 150px !important; }
+  #menu, #end { padding: 10px; }
+  .mm { grid-template-columns: 1fr !important; }
+  .mm-live { display: none !important; }
+  .mm-title { font-size: clamp(44px, 14vw, 88px) !important; }
+  .m-card { width: 100% !important; max-width: none !important; box-sizing: border-box; }
+  .m-maps { grid-template-columns: 1fr !important; }
+  .end-actions { flex-wrap: wrap; }
+}
+/* The recap's moments sit two abreast so the end card still fits a laptop screen. */
+@media (min-width: 700px) { .recap ol { grid-template-columns: 1fr 1fr; column-gap: 18px; } }

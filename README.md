@@ -214,6 +214,39 @@ Zoomed out, healthy people indoors fade rather than all showing as two-pixel spe
   Checked on Casual with starter skills: Angel won on day 12, West End 14, Inner London 14,
   Central London 20 (vaccine at 89%).
 
+**Second pass (December 2026)**: what was added after the audit.
+
+- *Harder Normal and Hard.* A growing outbreak is now noticed for its size (`sizeNotice` in
+  `src/sim/difficulty.ts`), the vaccine is quicker (4.5 and 3 days before map scaling) and tests
+  and tracers are busier. Campaign check from a new profile (a test player that spends each game's
+  unlock points): Casual and Normal are won first try on every map with the vaccine at 46 to 90%
+  on Normal; Hard is lost about half the time and takes two to four tries a map.
+- *Starting diseases* (`STRAINS` in `src/sim/disease.ts`, picked on the name screen): The Whisper
+  (the original), The Blaze (more contacts and 3 extra points, but carriers fall ill) and The
+  Stray (rats from the start, stronger animals, weaker person to person).
+- *Abilities* (`ABILITIES` in `src/sim/Simulation.ts`, bar above the skill tree button, keys Q, W,
+  E): Super-spreader event (contact away from home doubles for six hours), Lie low (half the
+  spread, a third of the suspicion, tests and tracing, for twelve hours) and Mutate (vaccine back
+  8 points). Each costs points and rests for two or three game days.
+- *The authorities on the map* (`src/render/AuthorityRenderer.ts`): a blue no-entry marker over
+  every closed place and a blue ripple where tracers have just sent someone home.
+- *End screen recap* (`src/sim/recap.ts`): the moments that decided the game in order, where most
+  infections happened, the biggest spreader, and a tip after a loss or a narrow win.
+- *Challenges* (`src/sim/challenges.ts`, main menu): ten extra goals for a win, each worth unlock
+  points once. The map screen shows each map's best score and stars.
+- *Ambience* (`setMood` in `src/ui/Sound.ts`): a synthesised city hum and low drone that gains a
+  pulse as the vaccine nears and thins out as the city empties. Not yet tuned by ear.
+- *Touch and small screens*: one finger moves the map, two fingers pinch to zoom, twist to turn
+  and slide to tilt; below 900 px wide the top bar scrolls sideways and the person card becomes a
+  bottom sheet. Tested with simulated touches, not on a real phone.
+- *Lighter*: the scene is not redrawn while paused behind a menu; building colours are bytes and
+  their unused normals are dropped. "Unlock all maps (testing)" is now off for new players.
+- *Manchester* (`manchester-centre`, 2.7 x 2.7 km, 14,000 people, opens after the West End): the
+  first map outside London, with the Irwell and the canals. Long culverts and tunnels are no
+  longer drawn as open water by the map builder. The map files were already rounded to 0.1 m, so
+  there was nothing to gain there; over the wire the London pack is 6.3 MB gzipped.
+- Save format 8 (strain, ability cooldowns and recap figures added).
+
 All seven build steps are done. Still open from the brief: confirm the OSM share-alike point
 before selling anything, search the trade mark register for Point of Contact, and wrap the game
 as a desktop app for Steam.

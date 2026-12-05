@@ -4,6 +4,9 @@
 //
 // Browsers only allow audio after the player has clicked or pressed a key, so the engine
 // starts on the first input.
+//
+// There is also a quiet ambient bed (setMood): a city hum and a low drone that grow uneasy as
+// the authorities close in. It is texture, not music: no melody, no rhythm you could hum.
 
 export type SfxName =
   | 'ping' | 'click' | 'hover' | 'points' | 'evolve' | 'unlock' | 'alarm' | 'closure'
@@ -22,6 +25,9 @@ export class Sound {
   private lastPing = 0;
   private pingBudget = 0;
   private lastHover = 0;
+  // The ambient bed: built the first time a game is playing, torn down once it has faded out.
+  private amb: Ambience | null = null;
+  private ambNoise: AudioBuffer | null = null;
 
   constructor(volume: number) {
     this.volume = volume;
@@ -60,6 +66,157 @@ export class Sound {
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /**
+   * Tell the ambient bed what the game is doing. Cheap enough to call every frame: it only
+   * touches the audio graph when something has changed by more than a hair.
+   * Not playing (menu, game over) = silent. Paused = ducked to almost nothing.
+   */
+  setMood(m: { playing: boolean; paused: boolean; tension: number; share: number }): void {
+    const ctx = this.ctx;
+    // No context yet (no click so far) or still suspended: nothing to do; the next call retries.
+    if (!ctx || !this.master || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    if (!this.amb) {
+      if (!m.playing || this.volume <= 0) return;
+      this.amb = this.buildAmbience(ctx, this.master);
+    }
+    const a = this.amb;
+    if (!m.playing && t > a.silentAt) { this.dropAmbience(); return; }
+
+    const tension = clamp01(m.tension), share = clamp01(m.share);
+    if (m.playing !== a.playing || m.paused !== a.paused) {
+      // Fades take a second or two, so starting, pausing and stopping never click.
+      const level = !m.playing ? 0 : m.paused ? 0.06 : 1;
+      a.bus.gain.setTargetAtTime(level, t, !m.playing ? 0.6 : m.paused ? 0.4 : 0.9);
+      // Once the fade-out is far below hearing the oscillators can be stopped for good.
+      a.silentAt = m.playing ? Infinity : t + 6;
+      a.playing = m.playing; a.paused = m.paused;
+    }
+    // NaN on the first call, so this always runs once after building.
+    if (!(Math.abs(tension - a.tension) < 0.01) || !(Math.abs(share - a.share) < 0.01)) {
+      a.tension = tension; a.share = share;
+      const tc = 2; // seconds; moods drift, they do not jump
+      // The city goes quiet as it falls ill: the hum thins and dulls.
+      a.humLevel.gain.setTargetAtTime(0.08 * (1 - 0.6 * share), t, tc);
+      a.humFilter.frequency.setTargetAtTime(520 - 260 * share, t, tc);
+      a.droneLevel.gain.setTargetAtTime(0.03 * (1 + 0.3 * tension), t, tc);
+      // The throb only appears once the authorities are properly on to you, then quickens.
+      const p = clamp01((tension - 0.2) / 0.8);
+      a.pulseDepth.gain.setTargetAtTime(0.07 * p * p * (3 - 2 * p), t, tc);
+      a.pulseRate.frequency.setTargetAtTime(0.8 + 0.7 * tension, t, tc);
+      const d = clamp01((tension - 0.35) / 0.65);
+      a.partialLevel.gain.setTargetAtTime(0.012 * d * d, t, tc);
+    }
+  }
+
+  /** For testing: whether the ambient bed exists, and the mood it was last given. */
+  get ambience() {
+    const a = this.amb;
+    return a ? { built: true, playing: a.playing, paused: a.paused, tension: a.tension, share: a.share } : { built: false };
+  }
+
+  /** Everything in the bed runs forever; setMood only moves gains and filters. */
+  private buildAmbience(ctx: AudioContext, master: GainNode): Ambience {
+    const t = ctx.currentTime;
+    const sources: AudioScheduledSourceNode[] = [];
+    const osc = (type: OscillatorType, freq: number) => {
+      const o = ctx.createOscillator();
+      o.type = type; o.frequency.value = freq;
+      o.start(t); sources.push(o);
+      return o;
+    };
+    const gain = (v: number) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+    const lowpass = (freq: number) => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; f.Q.value = 0.5; return f; };
+    /** A very slow wobble on a gain, so nothing sits perfectly still for twenty minutes. */
+    const wobble = (target: GainNode, hz: number, depth: number) => osc('sine', hz).connect(gain(depth)).connect(target.gain);
+
+    // Starts silent and fades up, and goes through the master so the volume setting applies.
+    const bus = gain(0);
+    bus.connect(master);
+
+    // City hum: low rumbling noise. Its own long buffer, because the one-second effects buffer
+    // would repeat audibly when looped.
+    const hum = ctx.createBufferSource();
+    hum.buffer = this.ambNoise ??= this.makeHumNoise(ctx);
+    hum.loop = true;
+    hum.start(t); sources.push(hum);
+    const rumbleCut = ctx.createBiquadFilter();
+    rumbleCut.type = 'highpass'; rumbleCut.frequency.value = 70; rumbleCut.Q.value = 0.5;
+    const humFilter = lowpass(520);
+    const humBreath = gain(1);
+    const humLevel = gain(0);
+    hum.connect(rumbleCut).connect(humFilter).connect(humBreath).connect(humLevel).connect(bus);
+    // Two wobbles at unrelated speeds, so the swell never repeats in an obvious way.
+    wobble(humBreath, 0.071, 0.2);
+    wobble(humBreath, 0.113, 0.12);
+
+    // Drone: a low D and the A above it, a hair out of tune so they beat slowly.
+    const droneFilter = lowpass(300);
+    const droneBreath = gain(1);
+    const droneLevel = gain(0);
+    osc('sine', 73.42).connect(droneFilter);
+    osc('triangle', 110.17).connect(gain(0.45)).connect(droneFilter);
+    droneFilter.connect(droneBreath).connect(droneLevel).connect(bus);
+    wobble(droneBreath, 0.047, 0.22);
+
+    // Throb: a low note whose loudness is driven by a slow wave. The shaper keeps only the top
+    // of each wave, so it is a soft thump once a beat with silence between, not a tremolo.
+    const pulseRate = osc('sine', 0.8);
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(257);
+    for (let i = 0; i < curve.length; i++) { const x = i / 128 - 1; curve[i] = x > 0 ? x * x * x : 0; }
+    shaper.curve = curve;
+    const pulseDepth = gain(0);
+    const pulseGain = gain(0);
+    pulseRate.connect(shaper).connect(pulseDepth).connect(pulseGain.gain);
+    osc('triangle', 61.7).connect(lowpass(220)).connect(pulseGain).connect(bus);
+
+    // Unease: a faint tone a tritone above the drone, doubled a little sharp so it shimmers.
+    const partialLevel = gain(0);
+    osc('sine', 415.3).connect(gain(0.5)).connect(partialLevel);
+    osc('sine', 415.75).connect(gain(0.5)).connect(partialLevel);
+    partialLevel.connect(bus);
+
+    return {
+      bus, humFilter, humLevel, droneLevel, pulseRate, pulseDepth, partialLevel, sources,
+      playing: false, paused: false, tension: NaN, share: NaN, silentAt: Infinity,
+    };
+  }
+
+  /** Seven seconds of soft low noise whose end is blended into its start, so the loop has no seam. */
+  private makeHumNoise(ctx: AudioContext): AudioBuffer {
+    const sr = ctx.sampleRate;
+    const len = Math.floor(sr * 7), fade = Math.floor(sr * 0.5);
+    const raw = new Float32Array(len + fade);
+    // White noise smoothed towards the bass (rolls off above about 150 Hz).
+    const k = Math.exp(-2 * Math.PI * 150 / sr);
+    let b = 0, peak = 0;
+    for (let i = 0; i < raw.length; i++) {
+      b = k * b + (1 - k) * (Math.random() * 2 - 1);
+      raw[i] = b;
+      peak = Math.max(peak, Math.abs(b));
+    }
+    const buf = ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    const norm = 0.9 / (peak || 1);
+    for (let i = 0; i < len; i++) {
+      let v = raw[i];
+      // The first half second fades in over the samples that would have followed the end.
+      if (i < fade) { const x = i / fade; v = v * Math.sqrt(x) + raw[len + i] * Math.sqrt(1 - x); }
+      data[i] = v * norm;
+    }
+    return buf;
+  }
+
+  /** Stop the bed's oscillators. Only called once it has faded to silence. */
+  private dropAmbience() {
+    const a = this.amb;
+    if (!a) return;
+    this.amb = null;
+    for (const s of a.sources) { try { s.stop(); } catch { /* already stopped */ } s.disconnect(); }
+    a.bus.disconnect();
   }
 
   play(name: SfxName, strength = 1) {
@@ -140,3 +297,24 @@ export class Sound {
     src.stop(at + dur + 0.05);
   }
 }
+
+/** The parts of the ambient bed that setMood steers, and the mood it was last given. */
+interface Ambience {
+  bus: GainNode;
+  humFilter: BiquadFilterNode;
+  humLevel: GainNode;
+  droneLevel: GainNode;
+  pulseRate: OscillatorNode;
+  pulseDepth: GainNode;
+  partialLevel: GainNode;
+  sources: AudioScheduledSourceNode[];
+  playing: boolean;
+  paused: boolean;
+  tension: number;
+  share: number;
+  /** Audio-clock time after which a stopped bed is inaudible and can be torn down. */
+  silentAt: number;
+}
+
+/** Clamp to 0..1; anything that is not a number counts as 0. */
+function clamp01(v: number) { return v > 0 ? (v < 1 ? v : 1) : 0; }

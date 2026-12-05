@@ -2,13 +2,15 @@ import { deleteSave, describeSave, difficultyOpen, loadProfile, loadSaveMeta, lo
 import { DIFFICULTIES, DIFFICULTY_ORDER, type DifficultyId } from '../sim/difficulty';
 import { SKILLS } from '../sim/skills';
 import { MAPS } from '../data/maps';
+import { STRAINS } from '../sim/disease';
+import { CHALLENGES } from '../sim/challenges';
 
 // The front end: main menu (New game, Continue, Skill tree, Settings), map select (each London
 // stage opens once the one before it is won), difficulty, naming the disease, settings, and
 // the in-game pause menu. Screens are drawn into #menu over the live map.
 
 export interface MenuEvents {
-  newGame: (diseaseName: string, difficulty: DifficultyId, pack: string) => void;
+  newGame: (diseaseName: string, difficulty: DifficultyId, pack: string, strain: string) => void;
   /** Main menu: open the skill tree to unlock skills with unlock points. */
   openUnlocks: () => void;
   continueGame: () => void;
@@ -21,7 +23,7 @@ export interface MenuEvents {
   settingsChanged?: (s: Settings) => void;
 }
 
-type Screen = 'main' | 'maps' | 'difficulty' | 'name' | 'settings' | 'pause';
+type Screen = 'main' | 'maps' | 'difficulty' | 'name' | 'settings' | 'pause' | 'challenges';
 
 const NAMES = [
   'Grey Flu', 'The Angel Sniffle', 'Upper Street Lurgy', 'Canal Fever', 'Pint Pox', 'The Quiet One',
@@ -37,6 +39,7 @@ export class Menus {
   private name = '';
   private difficulty: DifficultyId = 'casual';
   private pack = 'london-angel';
+  private strain = 'quiet';
   private message = '';
   /** Where the outbreak behind the main menu is playing, for its LIVE panel. */
   livePlace = '';
@@ -64,7 +67,7 @@ export class Menus {
     // Escape steps back a screen (the pause menu handles its own Escape: back to the game).
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || this.root.hidden) return;
-      if (this.screen === 'maps' || this.screen === 'difficulty' || this.screen === 'name' || (this.screen === 'settings' && this.back !== 'pause')) {
+      if (this.screen === 'maps' || this.screen === 'challenges' || this.screen === 'difficulty' || this.screen === 'name' || (this.screen === 'settings' && this.back !== 'pause')) {
         e.preventDefault();
         this.act('back');
       }
@@ -113,7 +116,10 @@ export class Menus {
         this.show('name');
         break;
       case 'unlocks': this.on.openUnlocks(); break;
+      case 'challenges': this.show('challenges'); break;
+      case 'strain': this.strain = el!.dataset.id ?? 'quiet'; this.render(); break;
       case 'random': {
+        this.readName();
         const others = NAMES.filter((n) => n !== this.name);
         this.name = others[Math.floor(Math.random() * others.length)];
         this.render();
@@ -122,7 +128,7 @@ export class Menus {
       case 'start': {
         const n = this.name.trim().slice(0, 40);
         if (!n) { this.message = 'Give your disease a name first.'; this.render(); return; }
-        this.on.newGame(n, this.difficulty, this.pack);
+        this.on.newGame(n, this.difficulty, this.pack, this.strain);
         break;
       }
       case 'toggle': {
@@ -151,6 +157,9 @@ export class Menus {
       case 'quit': this.on.quit?.(); break;
     }
   }
+
+  /** Keep what has been typed when the screen is redrawn. */
+  private readName() { const i = document.getElementById('disease-name') as HTMLInputElement | null; if (i) this.name = i.value; }
 
   private commitSettings() {
     saveSettings(this.settings);
@@ -184,7 +193,8 @@ export class Menus {
                 ${item('03', 'unlocks', 'Skill tree', profile.unlockPoints
                   ? `<span class="mm-hot">${profile.unlockPoints} unlock points</span> to spend`
                   : `${profile.unlocked.length} of ${SKILLS.size} skills unlocked`)}
-                ${item('04', 'settings', 'Settings', 'Hints, speed, saving')}
+                ${item('04', 'challenges', 'Challenges', `${(profile.challenges ?? []).length} of ${CHALLENGES.length} done · extra unlock points`)}
+                ${item('05', 'settings', 'Settings', 'Hints, speed, saving')}
               </nav>
               ${msg}
             </div>
@@ -238,12 +248,15 @@ export class Menus {
                 const won = (profile.mapsWon ?? []).includes(m.id);
                 const testing = open && m.after && !(profile.mapsWon ?? []).includes(m.after);
                 const people = m.people.toLocaleString();
+                const mb = profile.mapBest?.[m.id];
+                const best = mb ? `<span class="m-best"><span class="m-stars" role="img" aria-label="${mb.stars} of 3 stars">${[1, 2, 3].map((n) => `<span class="${n <= mb.stars ? 'on' : ''}">★</span>`).join('')}</span> Best ${mb.score.toLocaleString()} on ${DIFFICULTIES[mb.difficulty].name}</span>` : '';
                 const prev = MAPS.find((x) => x.id === m.after)?.name;
                 return open ? `
                 <button class="m-map${testing ? ' preview' : ''}" data-act="map" data-pack="${m.id}" ${i === 0 ? 'data-focus' : ''}>
                   <span class="m-map-name">${m.name}${testing ? ' <span class="m-tag-preview">Testing</span>' : ''}${won ? ' <span class="m-won">Won</span>' : ''}</span>
                   <span class="m-sub">${m.blurb}</span>
                   <span class="m-sub"><b>${people} people</b> · every dot is one person</span>
+                  ${best}
                   <span class="m-play">Play</span>
                 </button>` : `
                 <div class="m-map locked" aria-disabled="true">
@@ -260,6 +273,24 @@ export class Menus {
             ${save ? '<p class="m-note">Starting a new game replaces your saved game.</p>' : ''}
           </div>`;
         break;
+      case 'challenges': {
+        const done = profile.challenges ?? [];
+        html = `
+          <div class="m-card m-wide">
+            ${backBtn}
+            <h2>Challenges</h2>
+            <p class="m-note">Extra goals for a win on any map. Each pays unlock points the first time.</p>
+            <div class="m-challenges">
+              ${CHALLENGES.map((c) => `
+                <div class="m-ch${done.includes(c.id) ? ' done' : ''}">
+                  <span class="m-ch-tick" aria-hidden="true">${done.includes(c.id) ? '✓' : ''}</span>
+                  <span class="stack grow"><span class="m-diff-name">${c.name}</span><span class="m-sub">${c.desc}</span></span>
+                  <span class="x">${done.includes(c.id) ? 'Done' : `+${c.points}`}</span>
+                </div>`).join('')}
+            </div>
+          </div>`;
+        break;
+      }
       case 'name':
         html = `
           <div class="m-card">
@@ -269,6 +300,13 @@ export class Menus {
             <div class="m-row">
               <input id="disease-name" maxlength="40" value="${esc(this.name)}" autocomplete="off" spellcheck="false" data-focus>
               <button class="m-btn small" data-act="random">Random</button>
+            </div>
+            <span class="m-label">Starting disease</span>
+            <div class="m-strains" role="radiogroup" aria-label="Starting disease">
+              ${STRAINS.map((s) => `
+                <button class="m-strain${s.id === this.strain ? ' on' : ''}" data-act="strain" data-id="${s.id}" role="radio" aria-checked="${s.id === this.strain}">
+                  <span class="m-diff-name">${s.name}</span><span class="m-sub">${s.blurb}</span>
+                </button>`).join('')}
             </div>
             <button class="m-btn primary" data-act="start">Start</button>
             ${msg}
@@ -299,7 +337,7 @@ export class Menus {
               <button class="m-toggle${this.settings.autosave ? ' on' : ''}" data-act="toggle" data-key="autosave" role="switch" aria-checked="${this.settings.autosave}">${this.settings.autosave ? 'On' : 'Off'}</button>
             </div>
             <div class="m-set">
-              <span>Unlock all maps (testing)<span class="m-sub">Play any London stage without winning the one before</span></span>
+              <span>Unlock all maps (testing)<span class="m-sub">Play any map without winning the one before</span></span>
               <button class="m-toggle${this.settings.unlockAllMaps ? ' on' : ''}" data-act="toggle" data-key="unlockAllMaps" role="switch" aria-checked="${this.settings.unlockAllMaps}">${this.settings.unlockAllMaps ? 'On' : 'Off'}</button>
             </div>
             <div class="m-set">
