@@ -15,7 +15,8 @@ const NAMES = ['Grey Flu', 'Canal Fever', 'Night Bus Cough', 'The Quiet One', 'K
 const SCRIPT = ['coughing', 'dirtyhands', 'sneezing', 'sharedfood', 'crowds', 'surfaces', 'airborne', 'rats', 'pigeons'];
 
 export class Attract {
-  private sim!: Simulation;
+  /** The outbreak playing behind the menu (replaced when it starts over). */
+  sim!: Simulation;
   private people: PeopleRenderer | null = null;
   private trail: TrailRenderer | null = null;
   /** Game minute the head start runs to; the town is shown once it gets there. */
@@ -48,6 +49,7 @@ export class Attract {
       diseaseName: NAMES[Math.floor(Math.random() * NAMES.length)],
       // A lighter crowd than the real stage: it only has to look alive, and the menu must stay smooth.
       targetPeople: 4000,
+      events: false,
     });
     sim.speed = 3;
     sim.points = 999;

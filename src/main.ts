@@ -3,9 +3,12 @@ import { type MapPack } from './data/mapPack';
 import { loadMap, loadMapFile, mapDef } from './data/maps';
 import { MapRenderer } from './render/MapRenderer';
 import { PeopleRenderer } from './render/PeopleRenderer';
+import { viewSwitch } from './ui/ViewSwitch';
 import { TrailRenderer } from './render/TrailRenderer';
 import { AuthorityRenderer } from './render/AuthorityRenderer';
+import { Vehicles } from './render/Vehicles';
 import { Abilities } from './ui/Abilities';
+import { MapEvents } from './ui/MapEvents';
 import { recapGame } from './sim/recap';
 import { CHALLENGES, challengesMet } from './sim/challenges';
 import { CameraRig } from './render/CameraRig';
@@ -13,6 +16,7 @@ import { PALETTE } from './render/palette';
 import { Simulation } from './sim/Simulation';
 import { Hud } from './ui/Hud';
 import { PersonCard } from './ui/PersonCard';
+import { BusCard } from './ui/BusCard';
 import { SkillTree } from './ui/SkillTree';
 import { Attract } from './ui/Attract';
 import { Sound, sfx } from './ui/Sound';
@@ -71,6 +75,7 @@ async function start() {
     hovered = el;
   });
   let attract: Attract | null = null;
+  let menuBuses: Vehicles | null = null;
   const tree = new SkillTree();
   let settings = loadSettings();
 
@@ -157,6 +162,8 @@ async function start() {
     menus.hide();
     attract?.dispose();
     attract = null;
+    menuBuses?.dispose();
+    menuBuses = null;
     sfx('start');
     try {
       const sim = await make();
@@ -197,6 +204,14 @@ async function start() {
     if (game) game.frame(dt);
     else if (attract) {
       attract.frame(dt);
+      // The menu's outbreak has its own buses and cars: draw them once it is running (and again if it starts over).
+      if (attract.ready && menuBuses?.sim !== attract.sim) {
+        menuBuses?.dispose();
+        menuBuses = new Vehicles(attract.sim, renderer);
+        menuBuses.group.position.set(crop.cx, 0, -crop.cy);
+        scene.add(menuBuses.group);
+      }
+      menuBuses?.update(dt);
       liveTimer -= dt;
       if (liveTimer <= 0 && attract.ready) { liveTimer = 0.25; menus.setLive(attract.live()); }
     }
@@ -237,9 +252,12 @@ class Game {
   readonly people: PeopleRenderer;
   readonly trail: TrailRenderer;
   readonly authorities: AuthorityRenderer;
+  readonly vehicles: Vehicles;
   readonly abilities: Abilities;
+  readonly events: MapEvents;
   readonly hud: Hud;
   readonly card: PersonCard;
+  readonly busCard: BusCard;
   private resumeSpeed = 1;
   private lastSavedDay: number;
   private endShown = false;
@@ -256,11 +274,15 @@ class Game {
     this.lastSavedDay = Math.floor(sim.time / 1440);
     this.people = new PeopleRenderer(sim, pack);
     scene.add(this.people.points, this.people.ring);
+    viewSwitch().attach((v) => { this.people.view = v; });
     this.trail = new TrailRenderer(sim);
     scene.add(this.trail.group);
     this.authorities = new AuthorityRenderer(sim, pack);
     scene.add(this.authorities.points);
+    this.vehicles = new Vehicles(sim, renderer);
+    scene.add(this.vehicles.group);
     this.abilities = new Abilities(sim, () => this.menus.isOpen || this.tree.isOpen || !document.getElementById('end')!.hidden);
+    this.events = new MapEvents(sim, () => this.menus.isOpen || this.tree.isOpen || !document.getElementById('end')!.hidden);
     this.hud = new Hud(sim, `${pack.name} · ${pack.region}`);
     document.getElementById('infected-label')!.textContent = `Infected · ${sim.disease.name}`;
 
@@ -281,6 +303,15 @@ class Game {
       showTrail: (id, on) => { trail.showTrailOf = on ? id : -1; },
     });
     this.followSelected = followSelected;
+    this.busCard = new BusCard(sim, {
+      select: (id) => {
+        this.select(id);
+        const v = people.drawnAt(id);
+        if (v && !rig.follow) rig.centreOn(v.x, v.z);
+      },
+      close: () => this.select(-1),
+      follow: (on) => { rig.follow = on ? () => this.vehicles.busWorld(this.busCard.selected) : null; },
+    });
 
     // Click a dot (a click, not a drag) to open their card.
     const dom = renderer.domElement;
@@ -290,7 +321,11 @@ class Game {
       if (e.button !== 0 || !down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       down = null;
-      if (moved <= 5) this.select(people.pick(e.clientX, e.clientY, rig.camera, dom));
+      if (moved > 5) return;
+      // A bus first (its passengers have no dots of their own), then a person.
+      const bus = this.vehicles.pickBus(e.clientX, e.clientY, rig.camera, dom);
+      if (bus >= 0) this.selectBus(bus);
+      else this.select(people.pick(e.clientX, e.clientY, rig.camera, dom));
     });
 
     document.getElementById('skill-btn')!.addEventListener('click', () => this.tree.openForGame(sim));
@@ -299,7 +334,7 @@ class Game {
       if (e.key === 'Escape') {
         if (this.menus.isOpen) this.resume();
         else if (!document.getElementById('end')!.hidden) return; // the end screen is answered with its buttons
-        else if (people.selected >= 0) this.select(-1);
+        else if (people.selected >= 0 || this.busCard.selected >= 0) this.select(-1);
         else this.pause();
       }
       if ((e.key === 'k' || e.key === 'K') && sim.patientZero >= 0 && !this.menus.isOpen && document.getElementById('end')!.hidden) {
@@ -317,10 +352,19 @@ class Game {
 
   readonly select = (id: number) => {
     this.people.selected = id;
-    if (id < 0) { this.card.hide(); this.rig.follow = null; return; }
+    if (id < 0) { this.card.hide(); this.busCard.hide(); this.rig.follow = null; return; }
+    this.busCard.release();
     this.card.show(id);
     if (this.rig.follow) this.rig.follow = this.followSelected;
   };
+
+  /** Open a bus's card in place of the person card. */
+  selectBus(b: number) {
+    this.people.selected = -1;
+    this.card.hide();
+    if (this.rig.follow) this.rig.follow = () => this.vehicles.busWorld(b);
+    this.busCard.show(b);
+  }
 
   pause() {
     if (this.menus.isOpen) return;
@@ -437,10 +481,13 @@ class Game {
     this.people.update();
     this.trail.update(dt);
     this.authorities.update();
+    this.vehicles.update(dt);
     this.abilities.update();
+    this.events.update(this.rig.camera);
     this.hud.update();
     this.card.update();
-    if (!this.rig.follow) this.card.setFollowing(false);
+    this.busCard.update();
+    if (!this.rig.follow) { this.card.setFollowing(false); this.busCard.setFollowing(false); }
     // Autosave at the start of each game day (a few milliseconds, even on the biggest map).
     const day = Math.floor(sim.time / 1440);
     if (day > this.lastSavedDay) {

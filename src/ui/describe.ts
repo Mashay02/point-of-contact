@@ -49,9 +49,11 @@ export function whereNow(sim: Simulation, pid: number): string {
   if (sim.health[pid] === 3) return 'Died at home';
   if (st === PState.Away) return `Away · ${lower(sim.doing[pid])}`;
   if (st === PState.Moving) {
-    if (dest < 0) return 'Out and about · leaving the area';
-    if (dest === p.home) return 'Out and about · heading home';
-    return `Out and about · heading to ${placeName(sim, dest)}`;
+    const bus = sim.busOf(pid), stop = sim.waitingFor(pid), m = sim.mode[pid];
+    const how = bus !== null ? `On the ${bus} bus` : stop !== null ? `Waiting for the ${stop} bus` : m === 1 ? 'Driving' : m === 3 ? 'In the van' : 'Out and about';
+    if (dest < 0) return `${how} · leaving the area`;
+    if (dest === p.home) return `${how} · heading home`;
+    return `${how} · heading to ${placeName(sim, dest)}`;
   }
   if (dest === p.home) return p.minding.length ? `At home, minding ${p.minding.length} ${p.minding.length === 1 ? 'child' : 'children'}` : 'At home';
   if (dest === p.minder && p.minderPerson >= 0) return `At the childminder's (${sim.people[p.minderPerson].first} ${sim.people[p.minderPerson].last})`;

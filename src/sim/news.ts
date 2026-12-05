@@ -1,13 +1,15 @@
 import type { Simulation } from './Simulation';
 import type { PlaceKind } from './places';
+import type { EventKind } from './events';
 import { dayName } from './clock';
 
 // Headlines for the news ticker. The simulation is played straight; the humour lives here.
 // Until the authorities notice the outbreak, the news cheerfully misses what is going on.
 
-const nameOf = (sim: Simulation, id: number) => {
+export const nameOf = (sim: Simulation, id: number) => {
   const p = sim.places[id];
-  return p.name ?? (p.street ? `a ${KIND_WORD[p.kind]} on ${p.street}` : `a local ${KIND_WORD[p.kind]}`);
+  const w = KIND_WORD[p.kind];
+  return p.name ?? (p.street ? `${/^[aeiou]/.test(w) ? 'an' : 'a'} ${w} on ${p.street}` : `a local ${w}`);
 };
 
 const KIND_WORD: Record<PlaceKind, string> = {
@@ -90,4 +92,41 @@ export function ability(sim: Simulation, id: string) {
   if (id === 'surge') return `Queues round the block in ${sim.pack.name} as everyone turns up at once`;
   if (id === 'lielow') return `Quiet day in ${sim.pack.name}: "nothing to report", say surgeries`;
   return 'Lab results "inconsistent", researchers start a batch again';
+}
+
+// ---- map events (see events.ts)
+
+export function eventAppears(sim: Simulation, kind: EventKind, id: number) {
+  const n = nameOf(sim, id);
+  switch (kind) {
+    case 'gp': return `A GP at ${n} starts comparing notes`;
+    case 'lab': return `Researchers at ${n} say they are "very close"`;
+    case 'testing': return `Testing tent goes up outside ${n}`;
+    case 'crowd': return `Crowd building at ${n}`;
+    default: return `Something is happening at ${n}`;
+  }
+}
+
+export function eventLands(sim: Simulation, kind: EventKind, id: number) {
+  const n = nameOf(sim, id);
+  switch (kind) {
+    case 'gp': return `GP at ${n} writes to the health authority`;
+    case 'lab': return `Breakthrough at ${n} puts the vaccine ahead`;
+    case 'testing': return `Testing at ${n} hands the tracers a list of names`;
+    default: return `${n} gets its way`;
+  }
+}
+
+export function eventStopped(sim: Simulation, kind: EventKind, id: number) {
+  const n = nameOf(sim, id);
+  switch (kind) {
+    case 'gp': return `GP at ${n} can't find the notes`;
+    case 'lab': return `Freezer failure at ${n} sets the research back`;
+    case 'testing': return `Testing at ${n} comes back all clear, somehow`;
+    default: return `Nothing comes of it at ${n}`;
+  }
+}
+
+export function crowd(sim: Simulation, id: number) {
+  return `${nameOf(sim, id)} packed shoulder to shoulder`;
 }

@@ -20,8 +20,12 @@ const POS: [number, number][] = [
 
 type NodeState = 'owned' | 'buy' | 'locked' | 'unavailable';
 
-interface TreeMode {
+export interface TreeMode {
   title: string;
+  /** Opened from inside a game that is not this map's (the online UK map): the in-game wording. */
+  inGame?: boolean;
+  /** What the skill does, where it says something other than its own description. */
+  desc?(s: Skill): string;
   pointsLabel: string;
   points(): number;
   owned(id: string): boolean;
@@ -86,6 +90,19 @@ export class SkillTree {
   }
 
   get isOpen() { return !this.root.hidden; }
+
+  /** In a game: worded for evolving, not unlocking. */
+  private get inGame() { return !!this.sim || !!this.mode?.inGame; }
+
+  /** Open with a mode supplied by another game (the online UK map). It does not pause anything. */
+  openWith(mode: TreeMode, onClose?: () => void) {
+    this.sim = null;
+    this.mode = mode;
+    this.show(onClose);
+  }
+
+  /** Redraw with the latest points and skills, if open. */
+  refresh() { if (this.isOpen) this.render(); }
 
   /** In a game: evolve unlocked skills with points. The game pauses while it is open. */
   openForGame(sim: Simulation, onClose?: () => void) {
@@ -207,14 +224,14 @@ export class SkillTree {
     const cols = ['I', 'II', 'III', 'IV', 'V'].map((t, i) => `<span class="col-label" style="left:${i * 138}px">${t}</span>`).join('');
     const pre = prerequisites(skill.id);
     const [btnText, canBuy] = st === 'owned' ? [`${ICON_TICK} ${m.ownedText}`, false] : why ? [why, false] : [m.buyText(skill), true];
-    const stateWord = st === 'owned' ? m.ownedText : st === 'buy' ? (canBuy ? (this.sim ? 'Ready to evolve' : 'Ready to unlock') : 'Not enough points') : st === 'unavailable' ? 'Not unlocked yet' : 'Locked';
+    const stateWord = st === 'owned' ? m.ownedText : st === 'buy' ? (canBuy ? (this.inGame ? 'Ready to evolve' : 'Ready to unlock') : 'Not enough points') : st === 'unavailable' ? 'Not unlocked yet' : 'Locked';
 
     this.root.style.setProperty('--c', accent);
     this.root.innerHTML = `
       <div class="st-head">
-        <button class="back" data-act="back">${icon('M15 5l-7 7 7 7', 14, 2.5)} ${this.sim ? 'Back to map' : 'Back to menu'}</button>
+        <button class="back" data-act="back">${icon('M15 5l-7 7 7 7', 14, 2.5)} ${this.inGame ? 'Back to map' : 'Back to menu'}</button>
         <div class="st-title">
-          <span class="st-kicker">${this.sim ? 'Evolve your disease' : 'Between games'}</span>
+          <span class="st-kicker">${this.inGame ? 'Evolve your disease' : 'Between games'}</span>
           <h1>${m.title}</h1>
         </div>
         <span class="grow"></span>
@@ -245,10 +262,10 @@ export class SkillTree {
             <span class="d-state ${st}">${stateWord}</span>
           </div>
           <div class="d-tags">${skillTags(skill.id).map((t) => `<span class="tag">${t}</span>`).join('')}</div>
-          <p>${skill.desc}</p>
+          <p>${m.desc?.(skill) ?? skill.desc}</p>
           <div class="d-rows">
-            <div class="row"><span class="sub">${this.sim ? 'Cost' : 'Unlock cost'}</span><span class="chip">${st === 'owned' ? m.ownedText : m.costText(skill)}</span></div>
-            ${this.sim ? '' : `<div class="row"><span class="sub">Cost in a game</span><span class="chip dim">${skill.cost} points</span></div>`}
+            <div class="row"><span class="sub">${this.inGame ? 'Cost' : 'Unlock cost'}</span><span class="chip">${st === 'owned' ? m.ownedText : m.costText(skill)}</span></div>
+            ${this.inGame ? '' : `<div class="row"><span class="sub">Cost in a game</span><span class="chip dim">${skill.cost} points</span></div>`}
             <div class="row needs"><span class="sub">Needs</span><span class="needs-list">${pre.length
               ? pre.map((p) => `<span class="chip ${m.owned(p.id) ? 'have' : 'dim'}">${m.owned(p.id) ? ICON_TICK : ''}${p.name}</span>`).join('<span class="or">or</span>')
               : '<span class="chip have">Starts the branch</span>'}</span></div>

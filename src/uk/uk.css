@@ -1,0 +1,159 @@
+/* The whole-UK prototype, in the game's quiet dark HUD: readouts on a fade, soft cards. */
+:root {
+  --bg: #131b27; --ink: #eef2f7; --sub: #9aa6b8; --faint: #6b7890; --red: #ff4d3d;
+  --hud-card: rgba(24, 32, 46, 0.88); --hud-hair: rgba(255, 255, 255, 0.12);
+  --hud-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif; color: var(--ink); background: var(--bg);
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+#uk { position: fixed; inset: 0; display: block; cursor: grab; touch-action: none; }
+#uk:active { cursor: grabbing; }
+#uk3d { position: fixed; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+#uk3d[hidden] { display: none; }
+
+#uk-top {
+  position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 0; padding: 16px 22px 40px;
+  background: linear-gradient(rgba(19, 27, 39, 0.95), rgba(19, 27, 39, 0)); pointer-events: none;
+}
+.uk-read { display: flex; flex-direction: column; gap: 2px; padding: 0 22px; border-left: 1px solid var(--hud-hair); }
+.uk-read:first-child { padding-left: 0; border-left: 0; }
+.uk-label { font-size: 12px; font-weight: 600; color: var(--sub); }
+.uk-num { font: 700 26px 'Space Grotesk', Inter, sans-serif; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.uk-sub { font-size: 12px; color: var(--faint); }
+.uk-red { color: var(--red); }
+
+#uk-prompt {
+  position: fixed; left: 50%; top: 110px; transform: translateX(-50%); margin: 0; padding: 10px 16px;
+  border-radius: 12px; background: var(--hud-card); box-shadow: var(--hud-shadow); font-size: 14px;
+}
+#uk-prompt[hidden] { display: none; }
+
+#uk-tip {
+  position: fixed; left: 0; top: 0; display: flex; flex-direction: column; gap: 3px; max-width: 240px;
+  padding: 9px 13px; border-radius: 12px; background: var(--hud-card); box-shadow: var(--hud-shadow);
+  font-size: 12px; color: var(--sub); pointer-events: none;
+}
+#uk-tip b { font-size: 14px; color: var(--ink); }
+#uk-tip[hidden] { display: none; }
+
+#uk-feed {
+  position: fixed; left: 22px; bottom: 44px; margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 6px; max-width: min(460px, 60vw); pointer-events: none;
+}
+#uk-feed li { font-size: 13px; line-height: 1.35; }
+#uk-feed li:not(:first-child) { color: var(--sub); }
+#uk-feed .d { color: var(--faint); margin-right: 8px; font-variant-numeric: tabular-nums; }
+#uk-feed .c { color: var(--faint); }
+
+#uk-speed {
+  position: fixed; right: 22px; bottom: 40px; display: flex; gap: 2px; padding: 3px;
+  border-radius: 999px; background: var(--hud-card); box-shadow: var(--hud-shadow);
+}
+#uk-speed button {
+  border: 0; border-radius: 999px; padding: 7px 13px; background: none; color: var(--sub);
+  font: 600 13px Inter, sans-serif; cursor: pointer;
+}
+#uk-speed button:hover { color: var(--ink); }
+#uk-speed button.on { background: var(--red); color: #fff; }
+
+#uk-credit { position: fixed; left: 22px; right: 22px; bottom: 12px; margin: 0; font-size: 11px; color: var(--faint); pointer-events: none; }
+/* A soft fade under the feed and controls, so they read over the 3D city. */
+body::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 240px; pointer-events: none;
+  background: linear-gradient(rgba(19, 27, 39, 0), rgba(19, 27, 39, 0.75) 45%, rgba(19, 27, 39, 0.96));
+}
+#uk-feed, #uk-speed, #uk-credit { z-index: 1; }
+
+/* ---- head to head (versus.html) */
+#vs-players { display: contents; }
+.vs-side { display: flex; flex-direction: column; gap: 2px; padding: 0 22px; border-left: 1px solid var(--hud-hair); }
+.vs-side .uk-num { color: var(--side); }
+.vs-side .uk-num small { font: 600 12px Inter, sans-serif; color: var(--faint); margin-left: 6px; }
+.vs-chip { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--side); margin-right: 7px; vertical-align: 1px; }
+#vs-error {
+  position: fixed; left: 50%; top: 160px; transform: translateX(-50%); margin: 0; padding: 8px 14px;
+  border-radius: 12px; background: var(--hud-card); box-shadow: var(--hud-shadow); font-size: 13px; color: #ff8a70;
+}
+#vs-error[hidden] { display: none; }
+/* The skill tree button: Ryan's tree opens over the map. */
+#vs-skills {
+  position: fixed; right: 22px; bottom: 92px; z-index: 1; display: flex; align-items: baseline; gap: 8px; padding: 11px 16px;
+  border: 0; border-radius: 12px; background: var(--hud-card); box-shadow: var(--hud-shadow); color: var(--ink);
+  font: 600 14px Inter, sans-serif; cursor: pointer;
+}
+#vs-skills[hidden] { display: none; }
+#vs-skills:hover { background: rgba(34, 44, 62, 0.95); }
+#vs-skills b { font: 700 20px 'Space Grotesk', Inter, sans-serif; color: var(--red-soft, #ff8a70); margin-left: 6px; }
+#vs-skills small { font-size: 12px; color: var(--faint); }
+/* Each strain's vaccine bar, under its score. */
+.vs-vac { display: block; width: 150px; height: 3px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.vs-vac i { display: block; height: 100%; background: #e9edf3; }
+
+/* A person picked on the street, and the moves card on a rival's area. */
+#uk-person, #vs-area {
+  position: fixed; left: 0; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 3px; width: 230px; box-sizing: border-box;
+  padding: 11px 14px 13px; border-radius: 12px; background: var(--hud-card); box-shadow: var(--hud-shadow); font-size: 12px; color: var(--sub);
+}
+#uk-person[hidden], #vs-area[hidden] { display: none; }
+#uk-person b, #vs-area b { font-size: 15px; color: var(--ink); }
+.pc-state { margin-top: 3px; font-weight: 600; color: var(--ink); }
+.pc-go { margin-top: 9px; padding: 9px 12px; border: 0; border-radius: 10px; background: var(--red); color: #fff; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.pc-go:hover { background: #ff624f; }
+.va-moves { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.vs-move {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 11px; border: 1px solid var(--hud-hair);
+  border-radius: 10px; background: transparent; color: var(--ink); font: 600 12px Inter, sans-serif; text-align: left; cursor: pointer;
+}
+.vs-move:hover:not(:disabled) { background: var(--hud-hover); }
+.vs-move:disabled { color: var(--faint); cursor: default; }
+.vs-move small { font-weight: 500; color: var(--sub); white-space: nowrap; }
+#uk-feed li.move { color: var(--ink); }
+#vs-banner {
+  position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 2; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; padding: 22px 30px; border-radius: 14px; background: var(--hud-card); box-shadow: var(--hud-shadow);
+}
+#vs-banner[hidden] { display: none; }
+#vs-banner b { font: 700 30px 'Space Grotesk', Inter, sans-serif; }
+#vs-banner span { font-size: 13px; color: var(--sub); }
+#vs-banner button { margin-top: 6px; padding: 9px 18px; border: 0; border-radius: 999px; background: var(--red); color: #fff; font: 600 14px Inter, sans-serif; cursor: pointer; }
+
+/* A map, not a document: dragging and double-clicking it should never select the labels. */
+body { -webkit-user-select: none; user-select: none; }
+/* The hover tip stays out of the way while a person's card or the moves card is open. */
+body:has(#uk-person:not([hidden])) #uk-tip, body:has(#vs-area:not([hidden])) #uk-tip { display: none; }
+
+/* Sabotage cards: a hand of up to three, above the skill tree button. */
+#vs-cards { position: fixed; right: 22px; bottom: 150px; z-index: 1; display: flex; flex-direction: column; gap: 6px; width: 250px; }
+#vs-cards[hidden] { display: none; }
+.vs-card {
+  display: flex; flex-direction: column; gap: 3px; padding: 10px 13px; border: 1px solid var(--hud-hair); border-radius: 12px;
+  background: var(--hud-card); box-shadow: var(--hud-shadow); color: var(--sub); font: 500 12px/1.35 Inter, sans-serif; text-align: left; cursor: pointer;
+}
+.vs-card b { font: 700 14px 'Space Grotesk', Inter, sans-serif; color: var(--ink); }
+.vs-card small { color: var(--faint); }
+.vs-card:hover { background: rgba(34, 44, 62, 0.95); }
+.vs-card.aim { border-color: var(--ink); }
+.vs-hand { margin: 0; text-align: right; font-size: 12px; color: var(--faint); }
+.vs-fx { color: #ffb03d; }
+
+/* Events on the map: first to click gets it. */
+#vs-events { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.vs-ev {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 2px; width: 190px; padding: 9px 12px 11px;
+  border: 1px solid rgba(255, 176, 61, 0.55); border-radius: 12px; background: var(--hud-card); box-shadow: var(--hud-shadow);
+  color: var(--sub); font: 500 11px/1.35 Inter, sans-serif; text-align: left; cursor: pointer; pointer-events: auto; overflow: hidden;
+  animation: ev-pop 180ms ease-out;
+}
+.vs-ev b { font: 700 13px 'Space Grotesk', Inter, sans-serif; color: #ffb03d; }
+.vs-ev span { color: var(--ink); font-weight: 600; }
+.vs-ev i { position: absolute; left: 0; bottom: 0; height: 3px; background: #ffb03d; }
+.vs-ev:hover { background: rgba(34, 44, 62, 0.97); }
+.vs-ev.taken { border-color: var(--side); cursor: default; pointer-events: none; animation: ev-out 1.6s ease-in forwards; }
+.vs-ev.taken b, .vs-ev.taken small { color: var(--side); }
+.vs-ev.taken i { display: none; }
+@keyframes ev-pop { from { opacity: 0; scale: 0.85; } }
+@keyframes ev-out { 0%, 60% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vs-ev, .vs-ev.taken { animation: none; } }
+
+.pc-go:disabled { background: rgba(255, 255, 255, 0.08); color: var(--faint); cursor: default; }
+.pc-why { margin-top: 4px; font-size: 11px; color: var(--faint); }
