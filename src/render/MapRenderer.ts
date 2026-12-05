@@ -160,7 +160,7 @@ export class MapRenderer {
         else {
           // Walls: shaded by which way they face, and darker towards the ground so blocks read as solid.
           const facing = n.getX(i) * light.x + n.getZ(i) * light.z;
-          const lift = 0.45 + 0.55 * Math.min(1, p.getY(i) / Math.max(b.h, 1));
+          const lift = PALETTE.wallFoot + (1 - PALETTE.wallFoot) * Math.min(1, p.getY(i) / Math.max(b.h, 1));
           tmpColor.copy(side).multiplyScalar((0.75 + 0.5 * Math.max(0, facing)) * lift);
         }
         colors[i * 3] = Math.min(255, tmpColor.r * 255); colors[i * 3 + 1] = Math.min(255, tmpColor.g * 255); colors[i * 3 + 2] = Math.min(255, tmpColor.b * 255);

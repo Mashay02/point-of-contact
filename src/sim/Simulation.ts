@@ -5,11 +5,13 @@ import type { Building } from '../data/mapPack';
 import { buildPopulation, type Activity, type Household, type Person } from './population';
 import { DAY, weekday } from './clock';
 import { hash01, Rng } from './rng';
+import { BusNetwork, BUS_FROM, BUS_SEATS, CAR_SPEED, DRIVE_FROM, GIVE_UP, Mode, type BusPose } from './transit';
 import { startingDisease, strainOf, type Disease, type StrainId } from './disease';
 import { SKILLS, prerequisites } from './skills';
 import { spreadProfile } from './profile';
 import * as news from './news';
 import { DIFFICULTIES, type Difficulty, type DifficultyId } from './difficulty';
+import { EVENTS, CASE_GAP, CASE_POINTS, CLUSTER_HOURS, CLUSTER_MAX, CLUSTER_MIN, CROWD_POINTS, MAX_CASES, MAX_THREATS, SWEEP_RADIUS, THREAT_ODDS, type EventKind, type MapEvent } from './events';
 
 // The simulation: a game clock, and everyone moving between places on their routine.
 // It knows nothing about how it is drawn. The renderer reads the typed arrays below.
@@ -58,6 +60,12 @@ export interface SaveData {
    * are tripNodes[tripNodeOff[k]..tripNodeOff[k + 1]) and its points tripPts[tripPtOff[k]..tripPtOff[k + 1]).
    */
   tripWho: Int32Array; tripDepart: Float64Array; tripSeg: Int32Array; tripDest: Int32Array;
+  /** How each trip is made and how fast (see transit.ts). Optional, so older saves still load. */
+  tripMode?: Uint8Array; tripSpeed?: Float32Array;
+  /** Bus riders: the bus each person is on (-1 if none), the stop they get off at, and where they are going after. */
+  onBus?: Int32Array; alightStop?: Int32Array; rideDest?: Int32Array;
+  /** People heading for or waiting at a stop: the bus they want and the stop; tripToStop marks the walk there. */
+  waitBus?: Int32Array; waitStop?: Int32Array; waitSince?: Float32Array; tripToStop?: Uint8Array;
   tripNodeOff: Int32Array; tripNodes: Int32Array; tripPtOff: Int32Array; tripPts: Float32Array;
   health: Uint8Array; infectedAt: Float32Array; infectedBy: Int32Array; infectedWhere: Int32Array; illAt: Float32Array; caughtVia: Int32Array;
   /** Every infection in order; infection i travelled the streets logEdges[logEdgeOff[i]..logEdgeOff[i + 1]). */
@@ -74,6 +82,9 @@ export interface SaveData {
   deathCount: number; deathAt: Float32Array; errands: [number, number][]; errandPlace: Int32Array;
   strain: string; abilityReady: number[]; surgeUntil: number; lowUntil: number;
   shareAtDetect: number; firstClosureAt: number; peakIsolated: number; abilitiesUsed: number;
+  /** Map events (see events.ts). Optional, so saves from before them still load. */
+  events?: MapEvent[]; nextEventId?: number; hotspot?: number; hotspotUntil?: number;
+  eventsStopped?: number; eventsMissed?: number; lastCaseAt?: number;
 }
 
 /** A line in the news ticker; pts is any points it earned. */
@@ -112,6 +123,8 @@ export interface SimOptions {
   difficulty?: DifficultyId;
   /** Skills the player has unlocked between games. Leave out to allow every skill (tests). */
   unlocked?: string[];
+  /** Threats and chances on the map to click (see events.ts). Off for the menu backdrop. */
+  events?: boolean;
 }
 
 interface Trip {
@@ -121,6 +134,9 @@ interface Trip {
   depart: number;      // game minute it set off
   seg: number;         // current segment, advances as they go
   dest: number;        // place id, or -1 for away
+  speed: number;       // metres per game minute for this trip
+  mode: number;        // Mode.Foot, Car or Van
+  toStop?: boolean;    // a walk to a bus stop: on arrival they wait there for the bus
 }
 
 export class Simulation {
@@ -141,6 +157,31 @@ export class Simulation {
   readonly place: Int32Array;
   /** What they are doing now, for the person card. */
   readonly doing: string[];
+  /** How each person is getting about right now (transit.ts Mode): drawn as a car, inside a bus, or as a dot. */
+  readonly mode: Uint8Array;
+  /** Buses and their routes; where each bus is comes from the clock. */
+  readonly buses: BusNetwork;
+  /** The bus each person is riding, or -1; the stop they get off at; and where they are going after. */
+  readonly onBus: Int32Array;
+  private readonly alightStop: Int32Array;
+  private readonly rideDest: Int32Array;
+  /** Heading for or waiting at a stop: the bus they want (-1 if none), the stop, and when they got there. */
+  private readonly waitBus: Int32Array;
+  /** When each rider got on and where they stepped from, so the map can show them walking to the door (not saved). */
+  readonly boardAt: Float32Array;
+  readonly boardX: Float32Array;
+  readonly boardY: Float32Array;
+  private readonly waitStop: Int32Array;
+  private readonly waitSince: Float32Array;
+  /** Everyone heading for or standing at a stop. */
+  private readonly waiters = new Set<number>();
+  /** Who is on each bus. */
+  readonly riders: number[][];
+  /** Where each bus is now, and how many on board are infectious (recounted every frame). */
+  readonly busPose: BusPose[];
+  readonly busSick: Int32Array;
+  /** Car owners: adults with a car, who drive any trip longer than DRIVE_FROM. */
+  private readonly hasCar: Uint8Array;
 
   // ---- the outbreak
   disease: Disease;
@@ -189,6 +230,18 @@ export class Simulation {
   /** People the tracers have just sent home, newest last (for the map; not saved). */
   readonly traced: { t: number; pid: number }[] = [];
   readonly strain: StrainId;
+  // ---- map events (see events.ts)
+  /** Threats and chances on the map right now. */
+  readonly events: MapEvent[] = [];
+  private nextEventId = 1;
+  readonly eventsOn: boolean;
+  /** Threats stopped and threats that landed. */
+  eventsStopped = 0;
+  eventsMissed = 0;
+  /** A crowd turned into a hotspot: contact there counts triple until hotspotUntil. */
+  hotspot = -1;
+  hotspotUntil = -1;
+  private lastCaseAt = -Infinity;
   /** How the game ended, once it has. */
   outcome: 'won' | 'lost' | null = null;
   outcomeAt = -1;
@@ -266,6 +319,7 @@ export class Simulation {
     this.difficulty = DIFFICULTIES[opts.difficulty ?? 'casual'];
     this.unlocked = new Set(opts.unlocked ?? [...SKILLS.keys()]);
     this.strain = strainOf(opts.strain).id;
+    this.eventsOn = opts.events ?? true;
     this.points = this.difficulty.startPoints + strainOf(this.strain).points;
     this.disease = startingDisease(opts.diseaseName ?? 'Strain 1', this.strain);
     this.rng = new Rng(seed ^ 0x5eed);
@@ -294,6 +348,22 @@ export class Simulation {
     this.place = new Int32Array(N);
     this.doing = new Array(N).fill('Home');
     this.trips = new Array(N).fill(null);
+    this.mode = new Uint8Array(N);
+    this.buses = new BusNetwork(pack, seed);
+    this.onBus = new Int32Array(N).fill(-1);
+    this.alightStop = new Int32Array(N).fill(-1);
+    this.rideDest = new Int32Array(N).fill(-1);
+    this.waitBus = new Int32Array(N).fill(-1);
+    this.boardAt = new Float32Array(N).fill(-Infinity);
+    this.boardX = new Float32Array(N);
+    this.boardY = new Float32Array(N);
+    this.waitStop = new Int32Array(N).fill(-1);
+    this.waitSince = new Float32Array(N).fill(Infinity);
+    this.riders = Array.from({ length: this.buses.count }, () => []);
+    this.busPose = Array.from({ length: this.buses.count }, () => ({ x: 0, y: 0, heading: 0, stop: -1, odo: 0 }));
+    this.busSick = new Int32Array(this.buses.count);
+    // Two in five adults in inner London have a car to hand.
+    this.hasCar = Uint8Array.from(this.people, (p) => (p.age >= 18 && hash01(p.id, 4242) < 0.4 ? 1 : 0));
     this.onRounds = new Uint8Array(N);
     this.health = new Uint8Array(N);
     this.infectedAt = new Float32Array(N).fill(-1);
@@ -345,8 +415,10 @@ export class Simulation {
         this.lastDayRewarded = day;
         this.say(news.newDay(this), this.detectedAt < 0 ? 2 : 1);
       }
-      if (this.nextMinute % 60 === 0 && this.patientZero >= 0 && !this.outcome) { this.authorityStep(); this.behaviourStep(); }
+      if (this.nextMinute % 60 === 0 && this.patientZero >= 0 && !this.outcome) { this.authorityStep(); this.behaviourStep(); this.eventStep(); }
+      if (this.events.length) this.expireEvents();
       this.runErrands(this.nextMinute);
+      if (this.buses.count) { this.moveBuses(); this.busStops(); }
       if (this.nextMinute % CONTACT_STEP === 0 && this.infectedCount > 0) {
         this.move(); // so arrivals have happened before close contact is checked
         this.contactStep(CONTACT_STEP);
@@ -357,6 +429,7 @@ export class Simulation {
     this.time = target;
     this.runRounds(this.time);
     this.move();
+    if (this.buses.count) this.moveBuses();
   }
 
   counts() {
@@ -460,9 +533,13 @@ export class Simulation {
 
   // ---------------------------------------------------------------- movement
 
-  private travel(pid: number, dest: number) {
+  private travel(pid: number, dest: number, fromStop = false) {
     const p = this.people[pid];
     const g = this.graph;
+    // On a bus: change where they get off instead.
+    if (this.onBus[pid] >= 0) { this.rideTo(pid, dest); return; }
+    // Plans changed on the way to a stop, or standing at one: forget the bus and go from here.
+    if (this.waitBus[pid] >= 0) { if (!this.trips[pid]) fromStop = true; this.stopWaiting(pid); }
     const st = this.state[pid];
     if (st === PState.AtPlace && this.place[pid] === dest) return;
     if (st === PState.Away && dest === -1) return;
@@ -470,7 +547,10 @@ export class Simulation {
     // Where they set off from.
     let sx: number, sy: number, sn: number;
     const trip = this.trips[pid];
-    if (st === PState.Moving && trip) {
+    if (fromStop) {
+      // Just off a bus: walk on from the stop.
+      sx = this.x[pid]; sy = this.y[pid]; sn = g.nearest(sx, sy);
+    } else if (st === PState.Moving && trip) {
       sx = this.x[pid]; sy = this.y[pid];
       // Continue from the next road node ahead of them on the current path.
       const nodeIdx = Math.min(trip.nodes.length - 1, Math.max(0, trip.seg));
@@ -492,9 +572,184 @@ export class Simulation {
     for (let i = 0; i < nodes.length; i++) { pts[2 + i * 2] = g.xs[nodes[i]]; pts[3 + i * 2] = g.ys[nodes[i]]; }
     const end = destPlace ? this.spotInside(pid, destPlace) : [g.xs[en], g.ys[en]];
     pts[pts.length - 2] = end[0]; pts[pts.length - 1] = end[1];
-    this.trips[pid] = { pts, cum: distanceAlong(pts), nodes, depart: this.time, seg: 0, dest };
+    const cum = distanceAlong(pts);
+    const far = cum[cum.length - 1];
+    // Vans for the trades and couriers; a car for an owner going further than a short walk.
+    const mode = p.speed >= 200 ? Mode.Van : this.hasCar[pid] && far > DRIVE_FROM ? Mode.Car : Mode.Foot;
+    // Anyone else with a long walk checks the buses: if one gets them there sooner, they walk to its stop instead.
+    if (mode === Mode.Foot && far > BUS_FROM && this.buses.count && !this.onRounds[pid] && p.age >= 8) {
+      const plan = this.buses.plan(sx, sy, end[0], end[1], p.speed, this.time);
+      // Londoners will hop on a bus that is about as quick as walking: it saves the legs.
+      if (plan && plan[3] < (far / p.speed) * 1.4) {
+        const [b, k, j] = plan, L = this.buses.lines[b];
+        const sp = g.route(sn, g.nearest(L.stopX[k], L.stopY[k]), true);
+        const walk = new Float32Array((sp.length + 2) * 2);
+        walk[0] = sx; walk[1] = sy;
+        for (let i = 0; i < sp.length; i++) { walk[2 + i * 2] = g.xs[sp[i]]; walk[3 + i * 2] = g.ys[sp[i]]; }
+        // Wait on the pavement by the stop, spread out a little along it.
+        const along = (hash01(pid, 99) - 0.5) * 11, h = Math.atan2(L.kerbY[k] - L.stopY[k], L.kerbX[k] - L.stopX[k]) - Math.PI / 2;
+        walk[walk.length - 2] = L.kerbX[k] + Math.cos(h) * along; walk[walk.length - 1] = L.kerbY[k] + Math.sin(h) * along;
+        this.trips[pid] = { pts: walk, cum: distanceAlong(walk), nodes: sp, depart: this.time, seg: 0, dest, speed: p.speed, mode: Mode.Foot, toStop: true };
+        this.waitBus[pid] = b; this.waitStop[pid] = k; this.alightStop[pid] = j; this.rideDest[pid] = dest;
+        this.waitSince[pid] = Infinity;
+        this.waiters.add(pid);
+        this.mode[pid] = Mode.Foot;
+        this.state[pid] = PState.Moving;
+        this.place[pid] = dest;
+        return;
+      }
+    }
+    const speed = mode === Mode.Car ? CAR_SPEED : p.speed;
+    this.trips[pid] = { pts, cum, nodes, depart: this.time, seg: 0, dest, speed, mode };
+    this.mode[pid] = mode;
     this.state[pid] = PState.Moving;
     this.place[pid] = dest;
+  }
+
+  // ---------------------------------------------------------------- buses
+
+  /** Put each bus where the clock says, and its riders with it. */
+  private moveBuses() {
+    const { buses, riders, busPose, health } = this;
+    for (let b = 0; b < buses.count; b++) {
+      const pose = buses.pose(b, this.time, busPose[b]);
+      let sick = 0;
+      for (const pid of riders[b]) {
+        this.x[pid] = pose.x; this.y[pid] = pose.y;
+        if (health[pid] === Health.Carrier || health[pid] === Health.Ill) sick++;
+      }
+      this.busSick[b] = sick;
+    }
+  }
+
+  /**
+   * Every game minute, at each bus standing at a stop: riders for this stop get off and walk
+   * on, and people walking past (within 60 m) get on if the bus gets them there sooner.
+   */
+  private busStops() {
+    const { buses, busPose } = this;
+    const waiting: number[] = [];
+    for (let b = 0; b < buses.count; b++) {
+      const k = busPose[b].stop;
+      if (k < 0) continue;
+      waiting.push(b);
+      const list = this.riders[b];
+      for (let i = list.length - 1; i >= 0; i--) {
+        const pid = list[i];
+        if (this.alightStop[pid] !== k) continue;
+        const dest = this.rideDest[pid];
+        this.leaveBus(pid);
+        // Step off at the doors and walk on.
+        const [dx, dy] = buses.door(busPose[b]);
+        this.x[pid] = dx; this.y[pid] = dy;
+        this.travel(pid, dest, true);
+      }
+    }
+    // People at a stop get on their bus; anyone kept waiting too long gives up and walks.
+    for (const pid of [...this.waiters]) {
+      if (this.trips[pid]) continue; // still walking to the stop
+      const b = this.waitBus[pid], k = this.waitStop[pid];
+      if (busPose[b].stop === k && this.riders[b].length < BUS_SEATS) {
+        const dest = this.rideDest[pid], j = this.alightStop[pid];
+        this.stopWaiting(pid);
+        this.board(pid, b, j, dest);
+      } else if (this.time - this.waitSince[pid] > GIVE_UP) {
+        const dest = this.rideDest[pid];
+        this.stopWaiting(pid);
+        this.travel(pid, dest, true);
+      }
+    }
+    if (!waiting.length) return;
+    const R2 = 60 * 60;
+    for (let pid = 0; pid < this.trips.length; pid++) {
+      const t = this.trips[pid];
+      if (!t || t.toStop || t.mode !== Mode.Foot || this.onRounds[pid] || this.state[pid] !== PState.Moving) continue;
+      const x = this.x[pid], y = this.y[pid];
+      for (const b of waiting) {
+        const L = buses.lines[b], k = busPose[b].stop;
+        if ((L.stopX[k] - x) ** 2 + (L.stopY[k] - y) ** 2 > R2 || this.riders[b].length >= BUS_SEATS) continue;
+        const ex = t.pts[t.pts.length - 2], ey = t.pts[t.pts.length - 1];
+        const speed = this.people[pid].speed;
+        const left = (t.cum[t.cum.length - 1] - (this.time - t.depart) * speed) / speed;
+        const [stop, ride] = buses.bestAlight(b, k, ex, ey, speed);
+        // Only worth it if it saves a good chunk of the walk.
+        if (stop < 0 || ride > left * 0.8 || left - ride < 3) continue;
+        this.trips[pid] = null;
+        this.board(pid, b, stop, t.dest);
+        break;
+      }
+    }
+  }
+
+  private board(pid: number, b: number, alight: number, dest: number) {
+    this.onBus[pid] = b;
+    this.alightStop[pid] = alight;
+    this.rideDest[pid] = dest;
+    this.mode[pid] = Mode.Bus;
+    this.riders[b].push(pid);
+    this.boardAt[pid] = this.time; this.boardX[pid] = this.x[pid]; this.boardY[pid] = this.y[pid];
+    this.x[pid] = this.busPose[b].x; this.y[pid] = this.busPose[b].y;
+  }
+
+  /** People standing at stop k for bus b. */
+  waitingAt(b: number, k: number): number {
+    let n = 0;
+    for (const pid of this.waiters) if (this.waitBus[pid] === b && this.waitStop[pid] === k && !this.trips[pid]) n++;
+    return n;
+  }
+
+  private stopWaiting(pid: number) {
+    this.waiters.delete(pid);
+    this.waitBus[pid] = -1;
+    this.waitStop[pid] = -1;
+    this.waitSince[pid] = Infinity;
+  }
+
+  /** Waiting at a bus stop (for the person card): the bus number, or null. */
+  waitingFor(pid: number): number | null {
+    const b = this.waitBus[pid];
+    return b >= 0 && !this.trips[pid] ? this.buses.lines[b].number : null;
+  }
+
+  /** A rider's plans changed: get off where it is quickest for the new destination. */
+  private rideTo(pid: number, dest: number) {
+    const b = this.onBus[pid], k = this.busPose[b].stop;
+    const p = this.people[pid];
+    const [x, y] = dest >= 0 ? [this.places[dest].x, this.places[dest].y] : [this.graph.xs[p.exitNode], this.graph.ys[p.exitNode]];
+    const L = this.buses.lines[b];
+    // From the stop it is at, or the one it last left.
+    let from = k;
+    if (from < 0) {
+      const d = ((this.busPose[b].odo % (2 * L.len)) + 2 * L.len) % (2 * L.len);
+      from = 0;
+      for (let j = 0; j < L.stopAt.length; j++) if (L.stopAt[j] <= d) from = j;
+    }
+    this.rideDest[pid] = dest;
+    this.place[pid] = dest;
+    this.alightStop[pid] = this.buses.bestAlight(b, from, x, y, p.speed)[0];
+  }
+
+  private leaveBus(pid: number) {
+    const list = this.riders[this.onBus[pid]];
+    const i = list.indexOf(pid);
+    if (i >= 0) list.splice(i, 1);
+    this.onBus[pid] = -1;
+    this.alightStop[pid] = -1;
+    this.mode[pid] = Mode.Foot;
+  }
+
+  /** Which way someone travelling is facing, radians from east (for drawing cars). */
+  headingOf(pid: number): number {
+    const t = this.trips[pid];
+    if (!t) return 0;
+    const a = Math.min(t.seg, t.pts.length / 2 - 2);
+    return Math.atan2(t.pts[a * 2 + 3] - t.pts[a * 2 + 1], t.pts[a * 2 + 2] - t.pts[a * 2]);
+  }
+
+  /** Bus a person is on and its number, for the person card, or null. */
+  busOf(pid: number): number | null {
+    const b = this.onBus[pid];
+    return b >= 0 ? this.buses.lines[b].number : null;
   }
 
   /** Move everyone who is travelling to where they should be now. */
@@ -502,7 +757,7 @@ export class Simulation {
     for (let pid = 0; pid < this.trips.length; pid++) {
       const t = this.trips[pid];
       if (!t) continue;
-      const d = (this.time - t.depart) * this.people[pid].speed;
+      const d = (this.time - t.depart) * t.speed;
       const total = t.cum[t.cum.length - 1];
       if (d >= total) { this.arrive(pid, t); continue; }
       while (t.seg < t.cum.length - 2 && t.cum[t.seg + 1] < d) t.seg++;
@@ -515,6 +770,13 @@ export class Simulation {
 
   private arrive(pid: number, t: Trip) {
     this.trips[pid] = null;
+    this.mode[pid] = Mode.Foot;
+    if (t.toStop) {
+      // At the stop: stand there until the bus comes (still out in the street).
+      this.x[pid] = t.pts[t.pts.length - 2]; this.y[pid] = t.pts[t.pts.length - 1];
+      this.waitSince[pid] = this.time;
+      return;
+    }
     if (t.dest < 0) {
       this.state[pid] = PState.Away;
       this.place[pid] = -1;
@@ -528,7 +790,7 @@ export class Simulation {
       // Timed from when they really got there, not from when it was noticed, so a round has
       // the same number of stops at every game speed and frame rate.
       const [a, b] = this.people[pid].dwell;
-      const got = Math.min(this.time, t.depart + t.cum[t.cum.length - 1] / this.people[pid].speed);
+      const got = Math.min(this.time, t.depart + t.cum[t.cum.length - 1] / t.speed);
       this.roundsQueue.push(pid, got + a + this.rng.next() * (b - a));
     }
   }
@@ -691,6 +953,141 @@ export class Simulation {
     if (via !== 'start') this.milestonesFor(where);
   }
 
+  // ---------------------------------------------------------------- map events
+
+  private addEvent(kind: EventKind, place: number, pid = -1, pts?: number) {
+    this.events.push({ id: this.nextEventId++, kind, place, pid, born: this.time, until: this.time + EVENTS[kind].hours * 60, pts });
+  }
+
+  /** Now and then, where cases have bunched up at one place: a cluster to cash in, worth more the bigger it is. */
+  private clusterStep() {
+    const stretch = this.speed === 3 ? 2.5 : this.speed === 2 ? 1.5 : 1;
+    if (this.time - this.lastCaseAt < CASE_GAP * stretch || this.events.filter((e) => e.kind === 'case').length >= MAX_CASES) return;
+    if (!this.rng.chance(0.35)) return;
+    const since = this.time - CLUSTER_HOURS * 60, count = new Map<number, number>();
+    let last = -1;
+    for (let i = this.log.length - 1; i >= 0 && this.log[i].t >= since; i--) {
+      const w = this.log[i].where;
+      if (w < 0 || this.places[w].kind === 'home' || this.events.some((e) => e.place === w)) continue;
+      count.set(w, (count.get(w) ?? 0) + 1);
+    }
+    let best = -1, n = 0;
+    for (const [w, c] of count) if (c > n) { n = c; best = w; }
+    if (best < 0 || n < CLUSTER_MIN) return;
+    for (let i = this.log.length - 1; i >= 0; i--) if (this.log[i].where === best) { last = this.log[i].to; break; }
+    this.lastCaseAt = this.time;
+    this.addEvent('case', best, last, Math.min(CLUSTER_MAX, 2 + n));
+  }
+
+  /** Places of the most recent infections away from home, newest first. */
+  private recentPlaces(kinds?: Place['kind'][], max = 60): number[] {
+    const out: number[] = [];
+    for (let i = this.log.length - 1; i >= 0 && out.length < max && this.log.length - i < 400; i--) {
+      const w = this.log[i].where;
+      if (w < 0) continue;
+      const k = this.places[w].kind;
+      if (k === 'home' || (kinds && !kinds.includes(k)) || out.includes(w)) continue;
+      out.push(w);
+    }
+    return out;
+  }
+
+  /** A random place of one of these kinds (or any place that is not a home), not already marked. */
+  private placeOfKind(kinds: Place['kind'][]): number {
+    const taken = new Set(this.events.map((e) => e.place));
+    let list = this.places.filter((p) => kinds.includes(p.kind) && !taken.has(p.id));
+    if (!list.length) list = this.places.filter((p) => p.kind !== 'home' && !taken.has(p.id));
+    return list.length ? this.rng.pick(list).id : -1;
+  }
+
+  /** Every game hour: the authorities may open a new front, and a crowd may gather. */
+  private eventStep() {
+    if (!this.eventsOn) return;
+    this.clusterStep();
+    const detected = this.detectedAt >= 0;
+    const researching = detected && this.time >= this.vaccineStartAt;
+    const hour = (Math.floor(this.time) % DAY) / 60;
+    const threats = () => this.events.filter((e) => EVENTS[e.kind].threat).length;
+    const has = (k: EventKind) => this.events.some((e) => e.kind === k);
+    const taken = new Set(this.events.map((e) => e.place));
+    const tries: [EventKind, boolean, () => number][] = [
+      ['gp', !detected && this.suspicion >= 20, () => this.placeOfKind(['health'])],
+      ['lab', researching, () => this.placeOfKind(['health', 'office', 'industrial'])],
+      ['testing', detected, () => this.recentPlaces().find((w) => !taken.has(w)) ?? this.placeOfKind(['health', 'service'])],
+      ['crowd', hour >= 10 && hour < 22, () => this.recentPlaces(['pub', 'food', 'leisure', 'shop', 'worship', 'school'])
+        .find((w) => !taken.has(w) && this.closedUntil[w] <= this.time) ?? -1],
+    ];
+    for (const [kind, can, where] of tries) {
+      if (!can || has(kind) || !this.rng.chance(THREAT_ODDS[kind] ?? 0)) continue;
+      if (EVENTS[kind].threat && threats() >= MAX_THREATS) continue;
+      const pl = where();
+      if (pl < 0) continue;
+      taken.add(pl);
+      this.addEvent(kind, pl);
+      this.say(news.eventAppears(this, kind, pl), 0);
+    }
+  }
+
+  /** Every game minute: chances fade, and threats nobody stopped land. */
+  private expireEvents() {
+    for (let i = this.events.length - 1; i >= 0; i--) {
+      const e = this.events[i];
+      const gone = (e.kind === 'gp' && this.detectedAt >= 0) || (this.outcome !== null);
+      if (!gone && e.until > this.time) continue;
+      this.events.splice(i, 1);
+      if (gone || !EVENTS[e.kind].threat) continue;
+      this.eventsMissed++;
+      if (e.kind === 'gp') {
+        this.suspicion = Math.min(100, this.suspicion + 12);
+        if (this.suspicion >= 100) this.detect();
+      } else if (e.kind === 'lab') {
+        if (this.time >= this.vaccineStartAt) this.vaccine = Math.min(100, this.vaccine + 6);
+      } else if (e.kind === 'testing') {
+        const c = this.places[e.place], r2 = SWEEP_RADIUS * SWEEP_RADIUS;
+        let n = 0;
+        for (let pid = 0; pid < this.people.length && n < 40; pid++) {
+          const h = this.health[pid];
+          if ((h !== Health.Carrier && h !== Health.Ill) || this.found[pid]) continue;
+          const at = this.place[pid] >= 0 ? this.places[this.place[pid]] : null, home = this.places[this.homeOf[pid]];
+          const near = (p: Place | null) => !!p && (p.x - c.x) ** 2 + (p.y - c.y) ** 2 <= r2;
+          if (near(at) || near(home)) { this.traceQueue.unshift(pid); n++; }
+        }
+      }
+      this.say(news.eventLands(this, e.kind, e.place), 0);
+    }
+  }
+
+  /** Why this event cannot be clicked now, or null. */
+  whyNotEvent(id: number): string | null {
+    const e = this.events.find((x) => x.id === id);
+    if (!e) return 'Gone';
+    if (this.outcome) return 'The game is over';
+    const cost = EVENTS[e.kind].cost;
+    if (this.points < cost) return `Needs ${cost - this.points} more point${cost - this.points === 1 ? '' : 's'}`;
+    return null;
+  }
+
+  /** Click an event: stop a threat (paying for it), collect a case, or stir up a crowd. Returns why not, or null. */
+  actOnEvent(id: number): string | null {
+    const why = this.whyNotEvent(id);
+    if (why) return why;
+    const i = this.events.findIndex((x) => x.id === id), e = this.events[i];
+    this.events.splice(i, 1);
+    const def = EVENTS[e.kind];
+    if (def.threat) {
+      this.points -= def.cost;
+      this.eventsStopped++;
+      this.say(news.eventStopped(this, e.kind, e.place), 0);
+    } else if (e.kind === 'case') {
+      this.say(`Cluster at ${news.nameOf(this, e.place)} cashed in`, e.pts ?? CASE_POINTS);
+    } else {
+      this.hotspot = e.place;
+      this.hotspotUntil = this.time + 180;
+      this.say(news.crowd(this, e.place), CROWD_POINTS);
+    }
+    return null;
+  }
+
   /** Does an ill person keep to their routine today? (Mild cases, Looks like a cold.) */
   private illButOut(pid: number) {
     return hash01(pid, Math.floor(this.time / DAY)) < this.disease.illGoesOut;
@@ -768,7 +1165,7 @@ export class Simulation {
       if (health[pid] === Health.Ill && this.time >= this.deathAt[pid]) this.die(pid);
       const h = health[pid];
       const sick = h === Health.Carrier || h === Health.Ill;
-      if (sick && street && state[pid] === PState.Moving) {
+      if (sick && street && state[pid] === PState.Moving && this.mode[pid] === Mode.Foot) {
         const k = cellOf(this.x[pid], this.y[pid]);
         const l = street.get(k); if (l) l.push(pid); else street.set(k, [pid]);
       }
@@ -823,9 +1220,20 @@ export class Simulation {
         continue;
       }
 
-      // In the street: only Sneezing and Airborne reach passers-by.
+      // On a bus: a few close contacts among the other riders, like a café.
+      if (st === PState.Moving && this.onBus[pid] >= 0) {
+        const b = this.onBus[pid], list = this.riders[b], others = list.length - 1, sickN = this.busSick[b];
+        if (!sickN || others <= 0) continue;
+        const c = 3 * (d.crowds ? 1 + others / d.crowdSize : 1);
+        const hz = d.contactRate * Math.min(c, others) * (sickN / others) * rush * this.spreadScale * surge * low * dt;
+        if (!this.rng.chance(1 - Math.exp(-hz))) continue;
+        const carriers = list.filter((q) => health[q] === Health.Carrier || health[q] === Health.Ill);
+        this.infect(pid, carriers.length ? this.rng.pick(carriers) : -1, -1, 'contact', this.graph.nearest(this.x[pid], this.y[pid]));
+        continue;
+      }
+      // In the street: only Sneezing and Airborne reach passers-by. Not from inside a car.
       if (st === PState.Moving) {
-        if (!street) continue;
+        if (!street || this.mode[pid] !== Mode.Foot) continue;
         const x = this.x[pid], y = this.y[pid];
         const cx = Math.floor(x / R), cy = Math.floor(y / R);
         let near = -1, n = 0;
@@ -878,6 +1286,7 @@ export class Simulation {
         if (place.kind === 'home') hOther += d.petRate * d.animalMult * petHits[pl];
       }
 
+      if (pl === this.hotspot && this.time < this.hotspotUntil) hHere *= 3;
       hHere *= this.spreadScale * surge;
       const total = (hHome + hHere + hOther) * low;
       const hazard = total * dt;
@@ -1107,11 +1516,12 @@ export class Simulation {
     let trips = 0, nodes = 0, pts = 0;
     for (const t of this.trips) if (t) { trips++; nodes += t.nodes.length; pts += t.pts.length; }
     const tripWho = new Int32Array(trips), tripDepart = new Float64Array(trips), tripSeg = new Int32Array(trips), tripDest = new Int32Array(trips);
+    const tripMode = new Uint8Array(trips), tripSpeed = new Float32Array(trips), tripToStop = new Uint8Array(trips);
     const tripNodeOff = new Int32Array(trips + 1), tripNodes = new Int32Array(nodes), tripPtOff = new Int32Array(trips + 1), tripPts = new Float32Array(pts);
     for (let pid = 0, k = 0; pid < N; pid++) {
       const t = this.trips[pid];
       if (!t) continue;
-      tripWho[k] = pid; tripDepart[k] = t.depart; tripSeg[k] = t.seg; tripDest[k] = t.dest;
+      tripWho[k] = pid; tripDepart[k] = t.depart; tripSeg[k] = t.seg; tripDest[k] = t.dest; tripMode[k] = t.mode; tripSpeed[k] = t.speed; tripToStop[k] = t.toStop ? 1 : 0;
       tripNodes.set(t.nodes, tripNodeOff[k]); tripNodeOff[k + 1] = tripNodeOff[k] + t.nodes.length;
       tripPts.set(t.pts, tripPtOff[k]); tripPtOff[k + 1] = tripPtOff[k] + t.pts.length;
       k++;
@@ -1135,7 +1545,9 @@ export class Simulation {
       time: this.time, nextMinute: this.nextMinute, rng: this.rng.state,
       x: this.x.slice(), y: this.y.slice(), state: this.state.slice(), place: this.place.slice(), doing, doingText,
       onRounds: this.onRounds.slice(), rounds: this.roundsQueue.entries(),
-      tripWho, tripDepart, tripSeg, tripDest, tripNodeOff, tripNodes, tripPtOff, tripPts,
+      tripWho, tripDepart, tripSeg, tripDest, tripNodeOff, tripNodes, tripPtOff, tripPts, tripMode, tripSpeed,
+      onBus: this.onBus.slice(), alightStop: this.alightStop.slice(), rideDest: this.rideDest.slice(),
+      waitBus: this.waitBus.slice(), waitStop: this.waitStop.slice(), waitSince: this.waitSince.slice(), tripToStop,
       health: this.health.slice(), infectedAt: this.infectedAt.slice(), infectedBy: this.infectedBy.slice(),
       infectedWhere: this.infectedWhere.slice(), illAt: this.illAt.slice(), caughtVia: this.caughtVia.slice(),
       logT, logBy, logTo, logWhere, logVia, logEdgeOff, logEdges,
@@ -1153,6 +1565,8 @@ export class Simulation {
       errands: this.errandQueue.entries(), errandPlace: this.errandPlace.slice(),
       strain: this.strain, abilityReady: [...this.abilityReady], surgeUntil: this.surgeUntil, lowUntil: this.lowUntil,
       shareAtDetect: this.shareAtDetect, firstClosureAt: this.firstClosureAt, peakIsolated: this.peakIsolated, abilitiesUsed: this.abilitiesUsed,
+      events: this.events.map((e) => ({ ...e })), nextEventId: this.nextEventId, hotspot: this.hotspot, hotspotUntil: this.hotspotUntil,
+      eventsStopped: this.eventsStopped, eventsMissed: this.eventsMissed, lastCaseAt: Number.isFinite(this.lastCaseAt) ? this.lastCaseAt : -1e9,
     };
   }
 
@@ -1169,7 +1583,9 @@ export class Simulation {
     sim.onRounds.set(d.onRounds);
     for (let k = 0; k < d.tripWho.length; k++) {
       const pts = d.tripPts.slice(d.tripPtOff[k], d.tripPtOff[k + 1]);
-      sim.trips[d.tripWho[k]] = { pts, cum: distanceAlong(pts), nodes: d.tripNodes.slice(d.tripNodeOff[k], d.tripNodeOff[k + 1]), depart: d.tripDepart[k], seg: d.tripSeg[k], dest: d.tripDest[k] };
+      const who = d.tripWho[k], mode = d.tripMode?.[k] ?? Mode.Foot;
+      sim.trips[who] = { pts, cum: distanceAlong(pts), nodes: d.tripNodes.slice(d.tripNodeOff[k], d.tripNodeOff[k + 1]), depart: d.tripDepart[k], seg: d.tripSeg[k], dest: d.tripDest[k], speed: d.tripSpeed?.[k] ?? sim.people[who].speed, mode, toStop: !!d.tripToStop?.[k] };
+      sim.mode[who] = mode;
     }
     sim.health.set(d.health); sim.infectedAt.set(d.infectedAt); sim.infectedBy.set(d.infectedBy); sim.infectedWhere.set(d.infectedWhere);
     sim.illAt.set(d.illAt);
@@ -1203,7 +1619,29 @@ export class Simulation {
     for (const [id, t] of d.rounds) sim.roundsQueue.push(id, t);
     d.abilityReady.forEach((t, i) => { if (i < sim.abilityReady.length) sim.abilityReady[i] = t; });
     sim.surgeUntil = d.surgeUntil; sim.lowUntil = d.lowUntil;
+    if (d.onBus && d.alightStop && d.rideDest && d.onBus.length === sim.population) {
+      for (let pid = 0; pid < d.onBus.length; pid++) {
+        const b = d.onBus[pid];
+        if (b < 0 || b >= sim.buses.count) continue;
+        sim.onBus[pid] = b; sim.alightStop[pid] = d.alightStop[pid]; sim.rideDest[pid] = d.rideDest[pid];
+        sim.mode[pid] = Mode.Bus; sim.riders[b].push(pid);
+      }
+    }
+    if (d.waitBus && d.waitStop && d.waitSince && d.waitBus.length === sim.population) {
+      for (let pid = 0; pid < d.waitBus.length; pid++) {
+        const b = d.waitBus[pid];
+        if (b < 0 || b >= sim.buses.count || sim.onBus[pid] >= 0) continue;
+        sim.waitBus[pid] = b; sim.waitStop[pid] = d.waitStop[pid]; sim.waitSince[pid] = d.waitSince[pid];
+        sim.alightStop[pid] = d.alightStop?.[pid] ?? -1; sim.rideDest[pid] = d.rideDest?.[pid] ?? -1;
+        sim.waiters.add(pid);
+      }
+    }
+    if (sim.buses.count) sim.moveBuses();
     sim.shareAtDetect = d.shareAtDetect; sim.firstClosureAt = d.firstClosureAt; sim.peakIsolated = d.peakIsolated; sim.abilitiesUsed = d.abilitiesUsed;
+    for (const e of d.events ?? []) if (e.place >= 0 && e.place < sim.places.length) sim.events.push({ ...e });
+    sim.nextEventId = d.nextEventId ?? sim.events.reduce((m, e) => Math.max(m, e.id + 1), 1);
+    sim.hotspot = d.hotspot ?? -1; sim.hotspotUntil = d.hotspotUntil ?? -1;
+    sim.eventsStopped = d.eventsStopped ?? 0; sim.eventsMissed = d.eventsMissed ?? 0; sim.lastCaseAt = d.lastCaseAt ?? -1e9;
     return sim;
   }
 
@@ -1301,6 +1739,9 @@ export class Simulation {
 
   /** Put someone straight into a place with no journey. */
   private settle(pid: number, placeId: number) {
+    if (this.onBus[pid] >= 0) this.leaveBus(pid);
+    if (this.waitBus[pid] >= 0) this.stopWaiting(pid);
+    this.mode[pid] = Mode.Foot;
     const [x, y] = this.spotInside(pid, this.places[placeId]);
     this.x[pid] = x; this.y[pid] = y;
     this.state[pid] = PState.AtPlace;

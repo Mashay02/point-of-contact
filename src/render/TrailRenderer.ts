@@ -126,16 +126,18 @@ export class TrailRenderer {
     for (let i = 0; i < this.state.length; i += 3) { this.state[i] = -1; this.state[i + 1] = 1; this.state[i + 2] = 0.5; }
     geo.setAttribute('aState', new THREE.BufferAttribute(this.state, 3).setUsage(THREE.DynamicDrawUsage));
     this.lines = new THREE.Mesh(geo, this.material);
-    this.lines.renderOrder = 7;
+    // Drawn after the buildings and tested against them, so a block hides the streets behind it.
+    this.lines.renderOrder = 12;
 
     // The selected person's chain, in white, rebuilt when it changes.
-    this.mine = new THREE.Mesh(new THREE.BufferGeometry(), trailMaterial(0xffffff, 0xffffff, 0xffffff, 0.6, 1));
-    this.mine.renderOrder = 9;
+    this.mine = new THREE.Mesh(new THREE.BufferGeometry(), trailMaterial(0xffffff, 0xffffff, 0xffffff, 0.6, 1, false));
+    // The chain you asked to see stays on top of everything, so it can be followed behind blocks.
+    this.mine.renderOrder = 13;
 
     this.heading = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({
-      color: PALETTE.heading, dashSize: 5, gapSize: 7, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false,
+      color: PALETTE.heading, dashSize: 5, gapSize: 7, transparent: true, opacity: 0.9, depthWrite: false,
     }));
-    this.heading.renderOrder = 9;
+    this.heading.renderOrder = 13;
 
     // A ripple for every new infection.
     this.pingPos = new Float32Array(MAX_PINGS * 3);
@@ -149,7 +151,7 @@ export class TrailRenderer {
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     });
     this.pings = new THREE.Points(pg, this.pingMaterial);
-    this.pings.renderOrder = 12;
+    this.pings.renderOrder = 14;
     this.logSeen = sim.log.length; // no ripples for infections from before (a loaded game)
 
     for (const o of [this.lines, this.mine, this.heading, this.pings]) o.frustumCulled = false;
@@ -288,7 +290,7 @@ export class TrailRenderer {
   }
 }
 
-function trailMaterial(glow: number, core: number, pulse: number, pulses: number, fixedHeat = 0) {
+function trailMaterial(glow: number, core: number, pulse: number, pulses: number, fixedHeat = 0, depthTest = true) {
   return new THREE.ShaderMaterial({
     vertexShader: trailVertex(), fragmentShader: trailFragment,
     uniforms: {
@@ -296,6 +298,6 @@ function trailMaterial(glow: number, core: number, pulse: number, pulses: number
       uGlow: { value: rgb(glow) }, uCore: { value: rgb(core) },
       uPulse: { value: rgb(pulse) }, uPulses: { value: pulses },
     },
-    transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, blending: THREE.AdditiveBlending, depthTest, depthWrite: false, side: THREE.DoubleSide,
   });
 }

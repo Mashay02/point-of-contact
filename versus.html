@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Point of Contact · Head to head</title>
+</head>
+<body>
+  <canvas id="uk"></canvas>
+  <canvas id="uk3d" hidden></canvas>
+  <div id="uk-top">
+    <div class="uk-read"><span class="uk-label">United Kingdom</span><span class="uk-num" id="uk-day">Day 1</span><span class="uk-sub">Most territory wins</span></div>
+    <div id="vs-players"></div>
+  </div>
+  <p id="uk-prompt">Connecting to the game…</p>
+  <p id="vs-error" hidden></p>
+  <div id="uk-tip" hidden></div>
+  <ol id="uk-feed" aria-live="polite"></ol>
+  <button id="vs-skills" hidden></button>
+  <div id="uk-person" hidden></div>
+  <div id="vs-cards" hidden></div>
+  <div id="vs-events"></div>
+  <div id="vs-banner" hidden></div>
+  <div id="uk-speed" role="group" aria-label="Speed"></div>
+  <section id="skill-tree" hidden aria-label="Skill tree"></section>
+  <p id="uk-credit">2011 Census commuting and population: ONS, Nomis (Open Government Licence). Outlines: ONS Open Geography, Natural Earth. Streets © OpenStreetMap contributors, OpenFreeMap.</p>
+  <script type="module" src="/src/uk/main.ts"></script>
+</body>
+</html>

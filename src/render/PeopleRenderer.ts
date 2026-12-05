@@ -2,18 +2,20 @@ import * as THREE from 'three';
 import type { MapPack } from '../data/mapPack';
 import { Health, PState, type Simulation } from '../sim/Simulation';
 import { hash01 } from '../sim/rng';
+import { PALETTE } from './palette';
+import type { DotView } from '../ui/ViewSwitch';
 
 // Draws everyone as a dot. People out and about are bright dots on the streets;
 // people inside a building are smaller, dimmer dots on its roof, so you can see
 // who is where from above. People away from the patch are not drawn.
 
-const MOVING = 0xc9d4e6;
-const INSIDE = 0x6b7890;
-const CARRIER = 0xff4d3d;
-const CARRIER_INSIDE = 0xd63a2f;
-const ILL = 0xff9a3d;
-/** Found by tracers and isolating: the vaccine blue from the mockup. */
-const ISOLATED = 0x3d8bff;
+const MOVING = PALETTE.moving;
+const INSIDE = PALETTE.inside;
+const CARRIER = PALETTE.carrier;
+const CARRIER_INSIDE = PALETTE.carrierInside;
+const ILL = PALETTE.ill;
+/** Found by tracers and isolating. */
+const ISOLATED = PALETTE.isolated;
 
 /** The looks a dot can have, and the colour of each (as plain 0..1 RGB, written straight to the screen). */
 const LOOK = { Moving: 1, Inside: 2, Carrier: 3, CarrierInside: 4, Ill: 5, Isolated: 6 } as const;
@@ -63,12 +65,16 @@ const ringVertex = /* glsl */ `
   }
 `;
 const ringFragment = /* glsl */ `
+  uniform vec3 uRing;
   void main() {
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5 || d < 0.36) discard;
-    gl_FragColor = vec4(1.0);
+    gl_FragColor = vec4(uRing, 1.0);
   }
 `;
+
+/** Game minutes it takes to walk from the stop to the bus doors (the bus waits three). */
+const WALK_IN = 1.4;
 
 export class PeopleRenderer {
   readonly points: THREE.Points;
@@ -76,6 +82,10 @@ export class PeopleRenderer {
   readonly ring: THREE.Points;
   /** Selected person, or -1. Always drawn, even on a crowded roof. */
   selected = -1;
+  private dotView: DotView = 'all';
+  /** Which dots to draw: everyone, only infected people, or only healthy people (the selected person always shows). */
+  set view(v: DotView) { if (v !== this.dotView) { this.dotView = v; this.lastTime = NaN; } }
+  get view() { return this.dotView; }
   private readonly pos: Float32Array;
   private readonly col: Float32Array;
   private readonly size: Float32Array;
@@ -127,7 +137,7 @@ export class PeopleRenderer {
 
     const ringGeo = new THREE.BufferGeometry();
     ringGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
-    this.ring = new THREE.Points(ringGeo, new THREE.ShaderMaterial({ vertexShader: ringVertex, fragmentShader: ringFragment, depthTest: false, transparent: true }));
+    this.ring = new THREE.Points(ringGeo, new THREE.ShaderMaterial({ vertexShader: ringVertex, fragmentShader: ringFragment, depthTest: false, transparent: true, uniforms: { uRing: { value: new THREE.Color(PALETTE.selected) } } }));
     this.ring.renderOrder = 30;
     this.ring.frustumCulled = false;
     this.ring.visible = false;
@@ -171,6 +181,7 @@ export class PeopleRenderer {
     this.lastTime = sim.time; this.lastSelected = sel; this.lastInfected = sim.infectedCount;
     const { health, state, place, found, isolatedUntil, time } = sim;
     const xs = sim.x, ys = sim.y;
+    const view = this.dotView;
     let moved = false, recoloured = false, resized = false;
     shown.fill(0);
     // Everyone is still simulated and counted; a crowded roof just draws a sample of them.
@@ -182,7 +193,20 @@ export class PeopleRenderer {
         if ((pass === 0) !== (h !== Health.Healthy)) continue;
         const s = state[i];
         let sz = 0, lk = 0, x = 0, y = 0, z = 0;
-        if (s === PState.Away || (h === Health.Dead && i !== sel)) {
+        const filtered = i !== sel && (view === 'infected' ? h === Health.Healthy : view === 'healthy' ? h !== Health.Healthy : false);
+        // On a bus or behind the wheel, the vehicle stands for them (unless they are the one picked),
+        // except for the moment they are stepping from the stop to the bus doors.
+        const bus = s === PState.Moving && sim.mode[i] === 2 ? sim.onBus[i] : -1;
+        const boarding = bus >= 0 ? (time - sim.boardAt[i]) / WALK_IN : 1;
+        const riding = s === PState.Moving && sim.mode[i] !== 0 && i !== sel && boarding >= 1;
+        if (s === PState.Away || (h === Health.Dead && i !== sel) || filtered || riding) {
+          // not drawn
+        } else if (boarding < 1 && i !== sel) {
+          const [dx, dy] = sim.buses.door(sim.busPose[bus]);
+          const f = Math.max(0, boarding);
+          x = sim.boardX[i] + (dx - sim.boardX[i]) * f; y = STREET_Y; z = -(sim.boardY[i] + (dy - sim.boardY[i]) * f);
+          lk = h === Health.Ill ? LOOK.Ill : h ? LOOK.Carrier : LOOK.Moving;
+          sz = h ? SIZE_WALKING_SICK : SIZE_WALKING;
           // not drawn
         } else if (s === PState.Moving) {
           x = xs[i] + lane[i * 2]; y = STREET_Y; z = -(ys[i] + lane[i * 2 + 1]);

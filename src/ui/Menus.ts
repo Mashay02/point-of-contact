@@ -94,10 +94,8 @@ export class Menus {
     const set = (id: string, t: string) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
     set('mm-live-when', l.when);
     set('mm-live-infected', l.infected.toLocaleString());
-    set('mm-live-disease', `${l.disease} · ${Math.round(l.share * 100)}% of the patch${l.noticed ? ' · noticed' : ''}`);
+    set('mm-live-disease', `infected with ${l.disease}${l.noticed ? ', and people have noticed' : ''}`);
     set('mm-live-news', l.headline);
-    const f = $('mm-live-fill');
-    if (f) f.style.width = `${Math.min(100, l.share * 100 / 0.9)}%`;
   }
 
   /** In-game: open the pause menu. */
@@ -175,38 +173,29 @@ export class Menus {
     let html = '';
     switch (this.screen) {
       case 'main': {
-        const item = (n: string, act: string, title: string, sub: string, opts = '') => `
-          <button class="mm-item${act === 'new' ? ' primary' : ''}" data-act="${act}" ${opts}>
-            <span class="mm-n">${n}</span>
-            <span class="mm-t">${title}<span class="mm-s">${sub}</span></span>
-            <span class="mm-arrow" aria-hidden="true">${ICON_ARROW}</span>
-          </button>`;
+        // One clear action, the rest as plain links; nothing heavy over the outbreak behind.
+        const link = (act: string, title: string, note = '', opts = '') =>
+          `<button class="mm-link" data-act="${act}" ${opts}>${title}${note ? ` <span class="mm-note">${note}</span>` : ''}</button>`;
         html = `
           <div class="mm">
             <div class="mm-left">
-              <div class="mm-kicker"><span class="mm-pulse"></span>An outbreak at street level</div>
-              <h1 class="mm-title">Point of<br>Contact<span class="mm-dot"></span></h1>
-              <p class="mm-tag">Start with one person. Spread it street by street. Stay ahead of the vaccine.</p>
-              <nav class="mm-nav" aria-label="Main menu">
-                ${item('01', 'new', 'New game', 'Pick a map, a difficulty and a name', 'data-focus')}
-                ${item('02', 'continue', 'Continue', save ? esc(describeSave(save)) : 'No saved game yet', save ? '' : 'disabled')}
-                ${item('03', 'unlocks', 'Skill tree', profile.unlockPoints
-                  ? `<span class="mm-hot">${profile.unlockPoints} unlock points</span> to spend`
-                  : `${profile.unlocked.length} of ${SKILLS.size} skills unlocked`)}
-                ${item('04', 'challenges', 'Challenges', `${(profile.challenges ?? []).length} of ${CHALLENGES.length} done · extra unlock points`)}
-                ${item('05', 'settings', 'Settings', 'Hints, speed, saving')}
+              <h1 class="mm-logo"><span class="mm-word">Point of<br>Contact</span><span class="mm-spot" aria-hidden="true"><i></i><i></i><i></i></span></h1>
+              <p class="mm-tag">Somebody in London has caught something. Where it goes next is up to you.</p>
+              <button class="mm-new" data-act="new" data-focus>New game</button>
+              <nav class="mm-links" aria-label="Main menu">
+                ${link('continue', 'Continue', save ? esc(describeSave(save)) : '', save ? '' : 'disabled')}
+                ${link('unlocks', 'Skill tree', profile.unlockPoints ? `<span class="mm-hot">${profile.unlockPoints} unlock points to spend</span>` : '')}
+                ${link('challenges', 'Challenges', `${(profile.challenges ?? []).length} of ${CHALLENGES.length} done`)}
+                ${link('settings', 'Settings')}
               </nav>
               ${msg}
             </div>
-            <aside class="mm-live" aria-label="Live outbreak in the background">
-              <div class="mm-live-head"><span class="mm-rec"></span>Live<span class="mm-live-place">${esc(this.livePlace)}</span></div>
-              <div class="mm-live-when" id="mm-live-when">Preparing the town…</div>
-              <div class="mm-live-num"><span id="mm-live-infected">0</span><span class="mm-live-unit">infected</span></div>
-              <div class="mm-live-bar"><div id="mm-live-fill"></div></div>
-              <div class="mm-live-disease" id="mm-live-disease"></div>
-              <div class="mm-live-news" id="mm-live-news"></div>
+            <aside class="mm-live" aria-label="The outbreak playing behind the menu">
+              <p class="mm-live-place">${esc(this.livePlace)} <span id="mm-live-when"></span></p>
+              <p class="mm-live-count"><b id="mm-live-infected">0</b> <span id="mm-live-disease">infected</span></p>
+              <p class="mm-live-news" id="mm-live-news"></p>
             </aside>
-            <div class="mm-foot">© OpenStreetMap contributors, ODbL · Point of Contact is a working title</div>
+            <div class="mm-foot">Map data © OpenStreetMap contributors (ODbL). Point of Contact is a working title.</div>
           </div>`;
         break;
       }
@@ -373,7 +362,6 @@ export class Menus {
   }
 }
 
-const ICON_ARROW = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const ICON_BACK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const ICON_LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
