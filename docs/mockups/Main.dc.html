@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Main game screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+body{margin:0}
+.dark{--bg:#0A0E15;--block:#1A2231;--road:#0F141D;--park:#12261F;--water:#0E2238;--panel:rgba(14,19,29,.92);--ink:#EEF2F7;--sub:#9AA6B8;--line:#2A3447;--dot:#5B677A}
+.light{--bg:#E6E9EE;--block:#C6CCD6;--road:#F6F7F9;--park:#CFE3D2;--water:#BCD7EE;--panel:rgba(255,255,255,.94);--ink:#14181F;--sub:#4A5361;--line:#C5CAD3;--dot:#7C8696}
+.b{fill:var(--block)}
+.r{stroke:var(--road);stroke-width:22;fill:none}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+.l{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.n{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px}
+.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--ink);cursor:pointer;padding:0}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: var(--bg); font-family: Inter, system-ui, sans-serif; color: var(--ink)">
+
+<svg viewBox="0 0 1280 720" role="img" aria-label="Street map with glowing infection trails" style="position: absolute; inset: 0; width: 1280px; height: 720px">
+<defs>
+<pattern id="bl" width="86" height="64" patternUnits="userSpaceOnUse">
+<rect class="b" x="4" y="5" width="30" height="22"></rect><rect class="b" x="40" y="5" width="18" height="30"></rect><rect class="b" x="64" y="8" width="18" height="16"></rect><rect class="b" x="4" y="34" width="20" height="24"></rect><rect class="b" x="30" y="42" width="26" height="16"></rect><rect class="b" x="64" y="32" width="16" height="26"></rect>
+</pattern>
+<filter id="gl" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"></feGaussianBlur></filter>
+</defs>
+<g transform="rotate(-7 640 360) translate(-128 -72) scale(1.2)">
+<rect x="-200" y="-200" width="1700" height="1150" fill="url(#bl)"></rect>
+<rect x="210" y="330" width="180" height="110" rx="6" style="fill: var(--park)"></rect>
+<path d="M-200 560 C200 520 380 720 760 690 S1200 560 1500 640" style="stroke: var(--water); stroke-width: 46; fill: none"></path>
+<path class="r" d="M-200 120H1500M-200 300H1500M-200 470H1500M180 -200V950M420 -200V950M700 -200V950M960 -200V950M1180 -200V950"></path>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M700 300H960V120H1180M700 300V470H960M700 300H420V120M420 300V470H180M960 470V640" stroke="#FF4D3D" stroke-width="16" opacity=".55" filter="url(#gl)"></path>
+<path d="M700 300H960V120H1180M700 300V470H960M700 300H420V120M420 300V470H180M960 470V640" stroke="#FF6A4D" stroke-width="3"></path>
+<path d="M1180 120V300M180 470V640" stroke="#FFB03D" stroke-width="2" stroke-dasharray="4 8"></path>
+</g>
+<g style="fill: var(--dot)"><circle cx="300" cy="120" r="3"></circle><circle cx="560" cy="470" r="3"></circle><circle cx="820" cy="640" r="3"></circle><circle cx="1060" cy="300" r="3"></circle><circle cx="180" cy="210" r="3"></circle><circle cx="1180" cy="520" r="3"></circle><circle cx="620" cy="120" r="3"></circle></g>
+<g fill="#FF4D3D"><circle cx="960" cy="210" r="5"></circle><circle cx="1090" cy="120" r="5"></circle><circle cx="830" cy="470" r="5"></circle><circle cx="420" cy="200" r="5"></circle><circle cx="300" cy="470" r="5"></circle><circle cx="960" cy="560" r="5"></circle><circle cx="540" cy="300" r="5"></circle></g>
+<circle cx="700" cy="300" r="16" fill="none" stroke="#FFFFFF" stroke-width="2"></circle><circle cx="700" cy="300" r="7" fill="#FF4D3D" stroke="#FFFFFF" stroke-width="2"></circle>
+</g>
+</svg>
+
+<div style="position: absolute; top: 16px; left: 16px; right: 16px; display: flex; gap: 10px; align-items: stretch; zoom: 0.8">
+<div class="p" style="padding: 10px 16px; display: flex; flex-direction: column; gap: 2px">
+<span class="l">Truro · Day 6</span>
+<span class="n">08:40 <span style="font-family: Inter, sans-serif; font-weight: 500; font-size: 13px; color: var(--sub)">School run</span></span>
+</div>
+<div class="p" style="padding: 10px 16px; display: flex; flex-direction: column; gap: 2px">
+<span class="l">Infected</span>
+<span class="n" style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: #FF4D3D"></span>1,284</span>
+</div>
+<div class="p" style="padding: 10px 16px; display: flex; flex-direction: column; gap: 2px">
+<span class="l">Points</span>
+<span class="n">37</span>
+</div>
+<div class="p" style="padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; width: 190px">
+<span class="l" style="display: flex; justify-content: space-between"><span>Vaccine</span><span style="color: var(--ink)">12%</span></span>
+<div style="height: 8px; border-radius: 4px; background: var(--line)"><div style="width: 12%; height: 8px; border-radius: 4px; background: #3D8BFF"></div></div>
+</div>
+<div class="p" style="padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; width: 250px">
+<span class="l" style="display: flex; justify-content: space-between"><span>Suspicion</span><span style="color: var(--ink)">Low · 2 GP reports</span></span>
+<div style="height: 8px; border-radius: 4px; background: var(--line)"><div style="width: 28%; height: 8px; border-radius: 4px; background: #E9A21F"></div></div>
+</div>
+<button class="ib" aria-label="Settings" style="height: auto; width: 52px; margin-left: auto">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>
+</button>
+</div>
+
+<div class="p" style="position: absolute; top: 104px; left: 16px; width: 300px; zoom: 0.8; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span class="l">Selected carrier</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px">Callum Hendry</span>
+<span style="font-size: 13px">Delivery driver, 34</span>
+<span style="font-size: 13px; color: var(--sub)">Infected 2 days ago · no symptoms yet</span>
+</div>
+<a href="Household.dc.html" aria-label="Open household, 14 Chapel Row" style="text-decoration: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font-family: Inter, sans-serif; text-align: left; cursor: pointer">
+<span style="display: flex; flex-direction: column; gap: 2px"><span class="l">Lives at</span><span style="font-size: 14px; font-weight: 600; white-space: nowrap">14 Chapel Row</span></span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap">3 of 4 infected
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></span>
+</a>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; border-top: 1px solid var(--line); padding-top: 12px">
+<span class="l">Routine</span>
+<span>06:00 Depot, Newham</span>
+<span>07:00 to 16:00 About 40 doorstep drops</span>
+<span>Fri 19:00 Pub quiz</span>
+</div>
+<div style="display: flex; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span class="l">Caught it from</span><span style="font-size: 14px; font-weight: 600">Café barista</span></div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span class="l">Has infected</span><span style="font-size: 14px; font-weight: 600">7 people</span></div>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 44px; border: 0; border-radius: 10px; background: #FF4D3D; color: #1A0705; font: 600 14px Inter, sans-serif; cursor: pointer">Show trail</button>
+<button style="flex: 1; height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font: 600 14px Inter, sans-serif; cursor: pointer">Follow</button>
+</div>
+</div>
+
+<div style="position: absolute; left: 16px; right: 16px; bottom: 60px; zoom: 0.8; display: flex; justify-content: space-between; align-items: flex-end">
+<a href="SkillTree.dc.html" style="text-decoration: none; height: 52px; padding: 0 22px; border: 0; border-radius: 12px; background: #FF4D3D; color: #1A0705; font: 700 16px 'Space Grotesk', sans-serif; display: flex; align-items: center; gap: 10px; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5V12M12 12L6 16.8M12 12l6 4.8"></path></svg>
+Skill tree · 37 pts
+</a>
+<div style="display: flex; gap: 8px">
+<button class="ib" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"></path></svg></button>
+<button class="ib" aria-label="Play, normal speed" aria-pressed="true" style="background: #FF4D3D; border-color: #FF4D3D; color: #1A0705"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button>
+<button class="ib" aria-label="Fast forward"><svg width="22" height="20" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true"><path d="M2 4l11 8-11 8zM13 4l11 8-11 8z"></path></svg></button>
+</div>
+</div>
+
+<div class="p" style="position: absolute; left: 0; right: 0; bottom: 0; height: 44px; zoom: 0.8; border-radius: 0; border-width: 1px 0 0; display: flex; align-items: center; gap: 16px; padding: 0 16px; font-size: 14px; white-space: nowrap; overflow: hidden">
+<span style="background: #FF4D3D; color: #1A0705; font: 700 12px 'Space Grotesk', sans-serif; letter-spacing: .08em; padding: 4px 8px; border-radius: 4px">NEWS</span>
+<span>Truro GP surgeries report a rise in chest complaints</span>
+<span style="color: var(--sub)">·</span>
+<span style="color: var(--sub)">Attendance dips at two primary schools</span>
+<span style="color: var(--sub)">·</span>
+<span style="color: var(--sub)">Council says there is no cause for concern</span>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["Dark","Light"],"default":"Dark"},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+return { themeClass: (this.props.theme ?? 'Dark') === 'Light' ? 'light' : 'dark' };
+}
+}
+</script>
+</body>
+</html>

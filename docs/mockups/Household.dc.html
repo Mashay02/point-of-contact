@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Household view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+body{margin:0}
+.t{fill:#2B3852}
+.f{fill:#151C2A}
+.p{background:rgba(14,19,29,.92);border:1px solid #2A3447;border-radius:10px;color:#EEF2F7}
+.l{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B8}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #2A3447}
+.s{font-size:11px;color:#9AA6B8}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: #0A0E15; font-family: Inter, system-ui, sans-serif; color: #EEF2F7">
+
+<svg viewBox="0 0 1280 720" role="img" aria-label="Tilted street view with a mix of terraces, sheds, blocks and towers, one house highlighted" style="position: absolute; inset: 0; width: 1280px; height: 720px">
+<defs>
+<pattern id="ra" width="470" height="170" patternUnits="userSpaceOnUse">
+<rect class="t" x="4" y="102" width="22" height="34"></rect><rect class="f" x="4" y="136" width="22" height="34"></rect>
+<rect class="t" x="28" y="102" width="22" height="34"></rect><rect class="f" x="28" y="136" width="22" height="34"></rect>
+<rect class="t" x="52" y="100" width="22" height="34"></rect><rect class="f" x="52" y="134" width="22" height="36"></rect>
+<rect class="t" x="76" y="102" width="22" height="34"></rect><rect class="f" x="76" y="136" width="22" height="34"></rect>
+<rect class="t" x="106" y="114" width="64" height="34"></rect><rect class="f" x="106" y="148" width="64" height="22"></rect>
+<rect class="t" x="178" y="18" width="30" height="34"></rect><rect class="f" x="178" y="52" width="30" height="118"></rect>
+<rect class="t" x="214" y="78" width="44" height="34"></rect><rect class="f" x="214" y="112" width="44" height="58"></rect>
+<rect class="t" x="264" y="96" width="18" height="34"></rect><rect class="f" x="264" y="130" width="18" height="40"></rect>
+<rect class="t" x="286" y="92" width="18" height="34"></rect><rect class="f" x="286" y="126" width="18" height="44"></rect>
+<rect class="t" x="310" y="52" width="70" height="34"></rect><rect class="f" x="310" y="86" width="70" height="84"></rect>
+<rect class="t" x="386" y="106" width="26" height="34"></rect><rect class="f" x="386" y="140" width="26" height="30"></rect>
+<rect class="t" x="416" y="70" width="48" height="34"></rect><rect class="f" x="416" y="104" width="48" height="66"></rect>
+</pattern>
+<pattern id="rb" width="610" height="170" patternUnits="userSpaceOnUse">
+<rect class="t" x="6" y="88" width="54" height="34"></rect><rect class="f" x="6" y="122" width="54" height="48"></rect>
+<rect class="t" x="66" y="106" width="20" height="34"></rect><rect class="f" x="66" y="140" width="20" height="30"></rect>
+<rect class="t" x="88" y="106" width="20" height="34"></rect><rect class="f" x="88" y="140" width="20" height="30"></rect>
+<rect class="t" x="110" y="104" width="20" height="34"></rect><rect class="f" x="110" y="138" width="20" height="32"></rect>
+<rect class="t" x="132" y="106" width="20" height="34"></rect><rect class="f" x="132" y="140" width="20" height="30"></rect>
+<rect class="t" x="154" y="106" width="20" height="34"></rect><rect class="f" x="154" y="140" width="20" height="30"></rect>
+<rect class="t" x="182" y="40" width="36" height="34"></rect><rect class="f" x="182" y="74" width="36" height="96"></rect>
+<rect class="t" x="224" y="110" width="80" height="34"></rect><rect class="f" x="224" y="144" width="80" height="26"></rect>
+<rect class="t" x="312" y="74" width="28" height="34"></rect><rect class="f" x="312" y="108" width="28" height="62"></rect>
+<rect class="t" x="346" y="78" width="28" height="34"></rect><rect class="f" x="346" y="112" width="28" height="58"></rect>
+<rect class="t" x="380" y="8" width="60" height="34"></rect><rect class="f" x="380" y="42" width="60" height="128"></rect>
+<rect class="t" x="446" y="98" width="22" height="34"></rect><rect class="f" x="446" y="132" width="22" height="38"></rect>
+<rect class="t" x="470" y="100" width="22" height="34"></rect><rect class="f" x="470" y="134" width="22" height="36"></rect>
+<rect class="t" x="494" y="98" width="22" height="34"></rect><rect class="f" x="494" y="132" width="22" height="38"></rect>
+<rect class="t" x="522" y="62" width="46" height="34"></rect><rect class="f" x="522" y="96" width="46" height="74"></rect>
+<rect class="t" x="574" y="92" width="30" height="34"></rect><rect class="f" x="574" y="126" width="30" height="44"></rect>
+</pattern>
+<filter id="gl" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="6"></feGaussianBlur></filter>
+</defs>
+<rect x="-610" y="0" width="2600" height="170" fill="url(#ra)" opacity=".55" transform="translate(-40 10)"></rect>
+<rect x="-610" y="0" width="2600" height="170" fill="url(#rb)" opacity=".7" transform="translate(-190 115)"></rect>
+<rect x="-610" y="0" width="2600" height="170" fill="url(#ra)" opacity=".85" transform="translate(-280 220)"></rect>
+<path d="M-10 400H1290" stroke="#FF4D3D" stroke-width="12" opacity=".5" filter="url(#gl)"></path>
+<path d="M-10 400H1290" stroke="#FF6A4D" stroke-width="2.5"></path>
+<rect x="-610" y="0" width="2600" height="170" fill="url(#rb)" transform="translate(-100 340)"></rect>
+<path d="M-10 534H652V512" fill="none" stroke="#FF4D3D" stroke-width="12" opacity=".5" filter="url(#gl)"></path>
+<path d="M-10 534H652V512" fill="none" stroke="#FF6A4D" stroke-width="2.5"></path>
+<path d="M652 534H1290" stroke="#FFB03D" stroke-width="2" stroke-dasharray="4 8"></path>
+<rect x="296" y="514" width="68" height="25" rx="6" fill="#E8ECF2"></rect>
+<rect x="301" y="518" width="50" height="9" rx="2" fill="#1B2740"></rect>
+<rect x="354" y="518" width="7" height="12" rx="2" fill="#1B2740"></rect>
+<path d="M313 518v9M326 518v9M339 518v9" stroke="#E8ECF2" stroke-width="2"></path>
+<circle cx="307" cy="523" r="2" fill="#FF4D3D"></circle><circle cx="320" cy="523" r="2" fill="#FF4D3D"></circle><circle cx="345" cy="523" r="2" fill="#FF4D3D"></circle>
+<rect x="296" y="531" width="68" height="3" fill="#9AA6B8"></rect>
+<circle cx="311" cy="540" r="5" fill="#0A0E15" stroke="#9AA6B8" stroke-width="2"></circle><circle cx="349" cy="540" r="5" fill="#0A0E15" stroke="#9AA6B8" stroke-width="2"></circle>
+<rect x="361" y="533" width="3" height="3" fill="#FFB03D"></rect>
+<rect x="-610" y="0" width="2600" height="170" fill="url(#ra)" transform="translate(-230 520)"></rect>
+<rect x="-610" y="0" width="2600" height="170" fill="url(#rb)" transform="translate(-60 650)"></rect>
+<rect x="642" y="446" width="20" height="34" fill="#FF4D3D" fill-opacity=".5" stroke="#FF6A4D" stroke-width="2"></rect>
+<rect x="642" y="480" width="20" height="30" fill="#FF4D3D" fill-opacity=".3" stroke="#FF6A4D" stroke-width="2"></rect>
+</svg>
+
+<div class="p" style="position: absolute; left: 606px; top: 412px; padding: 4px 8px; font-size: 11px; font-weight: 600; border-color: #FF6A4D">14 Chapel Row</div>
+<div class="p" style="position: absolute; left: 262px; top: 480px; padding: 4px 8px; font-size: 11px; display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #FF4D3D"></span>Bus 27 · 9 of 30 infected</div>
+
+<div style="position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center">
+<a href="Main.dc.html" class="p" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-decoration: none; color: #EEF2F7">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Back to map</a>
+<div class="p" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 12px"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px">08:40</span><span style="color: #9AA6B8">Truro · Day 6</span></div>
+</div>
+
+<div class="p" style="position: absolute; top: 12px; right: 12px; width: 290px; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span class="l">Household</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px">14 Chapel Row</span>
+<span class="s">Terraced house · 4 residents</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600"><span>3 of 4 infected</span><span style="color: #9AA6B8; font-weight: 400">since Tuesday</span></span>
+<div style="height: 6px; border-radius: 3px; background: #2A3447"><div style="width: 75%; height: 6px; border-radius: 3px; background: #FF4D3D"></div></div>
+</div>
+<div style="display: flex; flex-direction: column">
+<div class="row"><span style="width: 9px; height: 9px; border-radius: 50%; background: #FF4D3D; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 13px; font-weight: 600">Callum Hendry, 34</span><span class="s">Delivery driver · brought it home</span></div><span class="s">2 days</span></div>
+<div class="row"><span style="width: 9px; height: 9px; border-radius: 50%; background: #FF4D3D; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 13px; font-weight: 600">Jess Hendry, 33</span><span class="s">Teaching assistant · infected</span></div><span class="s">1 day</span></div>
+<div class="row"><span style="width: 9px; height: 9px; border-radius: 50%; background: #FF4D3D; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 13px; font-weight: 600">Mia Hendry, 9</span><span class="s">Primary school pupil · infected</span></div><span class="s">Today</span></div>
+<div class="row"><span style="width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 2px solid #9AA6B8; flex: none"></span><div style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 13px; font-weight: 600">Tom Hendry, 6</span><span class="s">Primary school pupil · healthy</span></div><span class="s">At risk</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #2A3447; padding-top: 10px; font-size: 12px">
+<span class="l">Where they go next</span>
+<span>08:45 Primary school, 2 carriers</span>
+<span>09:00 Depot rounds, 1 carrier</span>
+</div>
+<button style="height: 36px; border: 0; border-radius: 8px; background: #FF4D3D; color: #1A0705; font: 600 12px Inter, sans-serif; cursor: pointer">Show household trail</button>
+</div>
+
+<div class="p" style="position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; font-size: 11px; color: #9AA6B8">Hold middle mouse and drag down to tilt · scroll to zoom</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

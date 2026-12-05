@@ -1,0 +1,611 @@
+Plague Inc. Deep Dive: Design Reference for Our Outbreak Game
+ · 
+The short version
+Plague Inc. is a race between two bars: your infection and death count against humanity's cure. You pick a start country, earn DNA points as the disease spreads, and spend them on three trees (transmissions, symptoms, abilities). The whole game is one trade-off: spread quietly first, then turn lethal before the cure lands.
+The loop, in order:
+Choose a plague type, difficulty and start country.
+Patient zero infects neighbours; the country's infected count climbs.
+Bubbles pop up on the map; tapping them gives DNA points.
+Spend DNA on transmissions (spread further), symptoms (sicker and deadlier) and abilities (survive climates, drugs and the cure).
+The disease crosses borders by land, plane and ship.
+Once noticed, governments close ports, hand out masks and fund a cure.
+Win by killing everyone. Lose if the cure hits 100% or you kill your hosts before they spread it.
+Three things matter most for our game:
+Plague Inc. does not simulate people. It tracks three numbers per country (healthy, infected, dead). The red dots are decoration. Our street-level idea is a different kind of simulation, which is what makes it new.
+The fun comes from the tension, not the realism. Severity earns DNA but gets you noticed. Lethality wins the game but kills your carriers. We need an equivalent push and pull.
+The world fights back. Without the cure race there is no game, only a spreading map.
+Decisions so far
+Everything agreed on the 4 December call, in one place. The screens are drawn in the UI mockup.
+ | 
+Area | 
+Decision
+ | 
+Name | 
+Point of Contact, as a working title until the trade mark search is done
+ | 
+Platform | 
+PC first, sold on Steam. Phones possibly later
+ | 
+How it is built | 
+Web based, on 3D map technology, wrapped as a desktop app for Steam later. The simulation is built completely separate from the drawing, so the graphics can be swapped or ported later while the rules carry over. Map packs are data files
+ | 
+Map | 
+Real OpenStreetMap streets and buildings. England is the base game; other countries are paid map packs. London is the first test area
+ | 
+Price | 
+Paid and cheap, about £3, with map packs doing the earning
+ | 
+Starting a game | 
+You pick a person as patient zero. It costs points, and busier people cost more
+ | 
+People | 
+Shown as coloured dots: healthy, carrier, ill. Each has a random name, age, job and daily routine drawn from 10 to 20 templates, created as you zoom in
+ | 
+Homes and venues | 
+Tap a person to see where they live, then the household and how many in it are infected. Venues work the same way, such as 12 of 40 pub regulars
+ | 
+Vehicles | 
+Simple blocky buses on real routes and stops, each showing how many passengers are infected
+ | 
+Animals | 
+Rats, pigeons, foxes, pet dogs and cats
+ | 
+What infection does | 
+Carriers with no symptoms spread best. Ill people stay home, infect the household and visit the GP. Deaths are an optional late upgrade
+ | 
+Detection | 
+A suspicion meter per area, fed by GP and hospital reports. Once detected, tracers work back along the trail, isolating people and closing venues
+ | 
+Points | 
+Start with a few. Earned at milestones (first school, first new town, a day undetected), not per infection
+ | 
+Skill tree | 
+Permanent across games, with early choices locking in a style such as stealthy or fast and deadly
+ | 
+Goal | 
+Infect the whole UK before the vaccine is finished, in stages: street, town, county, country
+ | 
+Game length | 
+Open-ended, from 20 minutes to an hour or more, with save and resume
+ | 
+Replay value | 
+The skill tree, a different town or patient zero each time, unlockable disease types, challenge runs, shareable replays
+ | 
+Daily life | 
+Rush hour, the school run and match days are super-spreader moments
+ | 
+Tone | 
+The simulation is played straight; the humour lives in news headlines and character details
+ | 
+Look | 
+Dark map with glowing trails, buildings at different heights, and a camera you tilt by holding the middle mouse button. Dark only to start
+ | 
+Screen layout | 
+Small UI so the map dominates: top bar (infected, points, vaccine, suspicion), skill tree button, speed controls, person card, news ticker, settings
+ | 
+Later | 
+A mode where you play the authorities, and two-player disease against authorities
+First playable version
+Tonight's build is deliberately tiny: a patch of central London, a few thousand dots with homes, jobs and pubs, and one disease. It has no authorities and no vehicles yet. If picking a person and watching the trail feels good, everything else bolts on.
+The flow from launch to playing:
+Main menu: New game, Continue, Settings.
+Map select: the small London patch is playable; full London is shown but locked.
+Name your disease.
+Zoom in and pick patient zero.
+Watch it spread, with pause, speed controls and save.
+Also in tonight's build: sound effects only, with no music, and a tutorial on the first new game that the player can skip.
+The starting disease is weak and quiet. It has no symptoms and only passes through close contact over time, so households and workmates catch it and a passer-by does not. The first points buy upgrades such as Coughing, which spreads further but starts to get noticed.
+The skill tree opens from its button on the main screen. It shows four main branches; clicking one opens out its seven skills as a branching tree, each with its own icon. Buying a skill unlocks the ones joined to it. The mockup draws these as a proposal:
+ | 
+Branch | 
+First skill | 
+Then | 
+Then | 
+Final skill
+ | 
+Airways | 
+Coughing | 
+Sneezing, Deep cough | 
+Lingering air, Crowds, Vents | 
+Airborne
+ | 
+Touch | 
+Dirty hands | 
+Surfaces, Shared food | 
+Cash and cards, Public transport, Takeaways | 
+Water supply
+ | 
+Animals | 
+Rats | 
+Pigeons, Pets | 
+Fleas, Foxes, Bins | 
+Species jump
+ | 
+Stealth | 
+Slow onset | 
+Mild cases, Looks like a cold | 
+Hard to test, False negatives, Scrambled trail | 
+Mutation
+Build order for tonight. The riskiest parts come first, and every step ends with something you can see and test before moving on.
+The map. Download the London patch and draw its roads and buildings on a dark 3D map you can zoom and tilt. This also answers how the real building data looks.
+The people. Give the patch homes, workplaces and pubs, then fill it with dots that follow a daily routine on a game clock, with pause and speed controls.
+The person card. Click a dot to see name, job, routine, home and household.
+The infection. Pick patient zero, spread by close contact, colour the dots and draw the trail.
+Points and the skill tree. Milestone points, and the first few skills starting with Coughing.
+The front end. Main menu, map select with full London locked, name your disease, save and continue.
+Tutorial and sound effects. Last, because both depend on everything above being settled.
+If time runs out, stop after step 4: that is already enough to tell whether the game is fun.
+How the simulation works under the hood
+Plague Inc. is a country-level numbers model, not a simulation of individual people. James Vaughan, an economics graduate and strategy consultant, built it in a spreadsheet from public epidemiology and economic data (CDC interview, CMU case study).
+What the model holds:
+About 58 country regions, each with healthy, infected and dead counts, plus fixed traits (climate, wealth, urban or rural).
+One global disease, with infectivity, severity and lethality, plus hidden multipliers: effectiveness in hot, cold, humid, arid, rich, poor, urban and rural countries, and separate air, land and sea transmission rates (Disease X stat list).
+An infection cycle run every game day: how many healthy people in each country become infected, how many infected die, and whether the disease jumps a border, a flight or a shipping route. Vaughan says he spent months on this stage alone.
+A response layer: each government watches local and global thresholds and triggers actions that knock points off local infectivity, severity or lethality.
+Where it deliberately bends reality, per Vaughan and The Escapist:
+Every human is vulnerable. Nobody is immune.
+When you evolve a trait, every infected person on Earth gets it at once.
+The default model leans on carriers with no symptoms and on airborne spread.
+The balance is tilted in the plague's favour so the player can win.
+The exact per-day formulas are not published. The numbers in this doc come from the community wiki, which reads them out of the game files and the official Scenario Creator.
+The three core stats
+Every trait you buy moves one or more of three bars, and each bar helps and hurts you at the same time (wiki: Statistics).
+ | 
+Stat | 
+What it does for you | 
+What it costs you
+ | 
+Infectivity | 
+More people infected per day, inside a country and across borders | 
+Nothing directly, though the disease can still be spotted with zero severity on harder difficulties
+ | 
+Severity | 
+More DNA from red bubbles and infected countries; makes the cure take longer | 
+Gets the disease noticed, and pushes countries to fund the cure harder
+ | 
+Lethality | 
+Kills hosts, the only way to win; deaths wreck research capacity | 
+Dead hosts stop spreading; countries shut airports, ports and borders sooner; cure effort jumps
+How they play out over a game:
+Early: raise infectivity only. Transmissions and abilities add no severity, so the disease stays hidden.
+Middle: once spotted, add severity for the extra DNA.
+Late: add lethality only when every country is infected. Too early and the disease burns out or islands lock down.
+A start-of-game disease has no lethality at all. It only arrives with late symptoms such as Necrosis or Total Organ Failure.
+DNA points: the one currency
+DNA points are the only resource, and everything is bought with them (wiki: DNA Points).
+How you earn them:
+ | 
+Source | 
+Trigger | 
+Notes
+ | 
+Red biohazard bubble | 
+Disease reaches a new country | 
+Worth more as severity rises
+ | 
+Orange DNA bubble | 
+Appears at random, mostly early on | 
+Usually 1 to 3 points
+ | 
+Blue cure bubble | 
+A research team arrives in a country | 
+Popping it slows the cure; gives DNA only with a specific gene
+ | 
+Passive income | 
+Infecting and killing large numbers | 
+Scales with severity and lethality; stops once everyone is infected
+How spending is kept tight:
+Costs climb. Each trait you own adds 1 DNA to the price of every other trait in that tree.
+Devolving removes a trait. Bacteria, parasite, prion and bio-weapon get a refund; virus has to pay.
+Mutations are free. Symptoms sometimes evolve on their own and do not raise prices.
+The bubbles do a second job: they give the player something to tap during the long stretches where the disease is spreading by itself.
+Transmissions
+Transmissions raise infectivity without adding severity, so they are the early-game buy. There are seven lines, each with two tiers, and three tier 3 combos (wiki: Transmissions).
+ | 
+Line | 
+Tier 1 cost (DNA) | 
+Tier 2 cost (DNA) | 
+Extra bonus on top of infectivity
+ | 
+Bird | 
+12 | 
+18 | 
+Spread across land borders
+ | 
+Rodent | 
+10 | 
+16 | 
+Urban countries
+ | 
+Livestock | 
+7 | 
+12 | 
+Rural countries (tier 2 adds wildlife)
+ | 
+Blood | 
+8 | 
+13 | 
+Poor countries
+ | 
+Insect | 
+9 | 
+20 | 
+Hot climates
+ | 
+Air | 
+9 | 
+14 | 
+Arid climates and spread by plane
+ | 
+Water | 
+9 | 
+15 | 
+Humid climates and spread by ship
+Tier 3 combos need both tier 2s underneath:
+ | 
+Combo | 
+Cost (DNA) | 
+Needs | 
+Bonus
+ | 
+Extreme Bioaerosol | 
+16 | 
+Air 2 + Water 2 | 
+Beats air and water filters; planes and ships; humid and arid
+ | 
+Extreme Zoonosis | 
+22 | 
+Bird 2 + Livestock 2 + Rodent 2 | 
+Urban and rural; cross-border spread
+ | 
+Extreme Hematophagy | 
+24 | 
+Insect 2 + Blood 2 | 
+Poor countries
+Two design points worth copying:
+Each line answers a specific kind of place. You read the map, see where you are stuck, and buy the matching line.
+The animal lines also raise mutation chance, so they pay off twice.
+Governments counter specific lines. A news item such as a ban on livestock movement is a cue that the matching bonus is being cancelled.
+Symptoms
+Symptoms are the only tree that moves all three stats, and the only route to lethality. The standard plagues share 32 symptoms laid out as a honeycomb: six are open at the start, and each one you buy unlocks its neighbours (wiki: Symptoms).
+The six starters are Nausea, Coughing, Rash, Insomnia, Cysts and Anaemia. A sample of the range, from mild to deadly:
+ | 
+Symptom | 
+DNA | 
+Infectivity | 
+Severity | 
+Lethality | 
+Special
+ | 
+Coughing | 
+4 | 
+3 | 
+1 | 
+0 | 
+Bonus in urban areas
+ | 
+Sneezing | 
+5 | 
+5 | 
+1 | 
+0 | 
+ | 
+Pneumonia | 
+3 | 
+3 | 
+2 | 
+0 | 
+Bonus in cold climates
+ | 
+Diarrhoea | 
+6 | 
+6 | 
+4 | 
+1 | 
+Bonus in poor countries
+ | 
+Skin Lesions | 
+8 | 
+11 | 
+4 | 
+0 | 
+Highest infectivity of any symptom
+ | 
+Insanity | 
+18 | 
+6 | 
+15 | 
+0 | 
+Cure requirement +0.20
+ | 
+Coma | 
+21 | 
+0 | 
+15 | 
+2 | 
+Cure requirement +0.24
+ | 
+Necrosis | 
+27 | 
+10 | 
+20 | 
+13 | 
+Corpses keep spreading it
+ | 
+Total Organ Failure | 
+28 | 
+0 | 
+20 | 
+25 | 
+Highest lethality
+Rules around the tree:
+Paths, not single buys. The cheapest route from Coughing to Total Organ Failure costs 47 DNA.
+You cannot have everything. All 32 would cost 779 DNA because of the rising prices.
+Combos. Certain pairs trigger a named bonus, for example Sneezing plus Diarrhoea. Combos are permanent and often raise awareness of the disease.
+Mutation. Symptoms can appear for free at random. Useful late, dangerous early, because a surprise lethal symptom exposes the disease.
+Cure drag. Nearly every symptom adds a little to the work the cure needs; the neurological ones add a lot.
+Abilities
+Abilities add no visible infectivity. They remove the things holding the disease back: climate, medicine and the cure (wiki: Abilities).
+ | 
+Ability | 
+Base DNA | 
+Effect
+ | 
+Cold Resistance 1 / 2 | 
+7 / 12 | 
+Cold country effectiveness +0.3 / +0.6
+ | 
+Heat Resistance 1 / 2 | 
+11 / 22 | 
+Hot country effectiveness +0.3 / +0.6
+ | 
+Environmental Hardening | 
+30 | 
+Hot and cold effectiveness +1 each
+ | 
+Drug Resistance 1 / 2 | 
+11 / 25 | 
+Wealthy country effectiveness +0.3 / +0.7
+ | 
+Genetic Hardening 1 / 2 | 
+7 / 22 | 
+Slows future cure research (+0.1 / +0.3)
+ | 
+Genetic ReShuffle 1 / 2 / 3 | 
+17 / 21 / 25 | 
+Cure requirement +0.25 each, which knocks the progress bar back
+Each plague type also has its own ability line, covered under plague types below.
+Note that Drug Resistance does not slow the cure, despite the in-game hint. It helps the disease spread in rich countries and unlocks the abilities that do.
+The world map
+The map is a puzzle of 58 regions, each with a few fixed traits and a fixed set of links to other regions. Reading it is most of the strategy (wiki: Starting Country).
+ | 
+Trait | 
+Options | 
+What it changes
+ | 
+Temperature | 
+Hot, cold or balanced | 
+Disease is weaker in hot or cold until you buy the matching resistance
+ | 
+Moisture | 
+Arid, humid or neither | 
+Air does better in arid, water in humid
+ | 
+Wealth | 
+Rich or poor | 
+Rich countries have better medicine, so infection is slower and research is stronger
+ | 
+Density | 
+Urban or rural | 
+Rodent favours urban, livestock favours rural
+ | 
+Population | 
+Fixed per region | 
+India is the largest
+Examples from the wiki: the UK is rich, urban, cold and humid; India is rural, hot and humid; the USA is rich with a balanced climate.
+How the disease moves between regions:
+Land borders. Neighbours infect each other. Bird transmission boosts this.
+Airports. Fixed flight routes, shown as planes on the map. Air transmission boosts this.
+Seaports. Fixed shipping routes, shown as ships. Water transmission boosts this. The USA has sea routes to six regions.
+Why start location matters:
+A poor country with many air and sea links spreads fastest. A rich one slows you from day one.
+Islands with one port and no airport, such as Greenland, are choke points. If they close the port before you arrive, the run is lost.
+A poor country with no airport or seaport is a dead end unless it borders a well-connected one.
+Humanity fights back
+The opposition runs in three stages: the disease is noticed, governments act locally, then the world funds a cure (wiki: Cure, wiki: Government actions).
+1. Detection. Rising severity is the main trigger. On Mega Brutal, random medical checks can find a disease with no symptoms at all. Until the disease is spotted and named, deaths are not even attributed to it.
+2. Government actions. Each action has a local and a global priority threshold, and fires when the country's concern passes it. A government that has collapsed can no longer act. Examples:
+ | 
+Action | 
+Condition | 
+Effect
+ | 
+Prioritise health care for infected | 
+Disease discovered | 
+Local infectivity -2, severity -3, lethality -0.5
+ | 
+Infectious disease teams mobilised | 
+Disease discovered | 
+Cure allocation +0.5, local infectivity -5
+ | 
+Airports closed | 
+Country has an airport | 
+Local infectivity -3, flights stop
+ | 
+Face masks, then follow-up measure | 
+Masks already handed out | 
+Local infectivity -6, public order -0.02
+ | 
+Central corpse disposal | 
+0.1% of population dead | 
+Infectivity and severity -1, corpse spread -0.1
+ | 
+Drug research safeguards removed | 
+10% of population dead | 
+Cure allocation +0.1
+ | 
+Human experimentation approved | 
+Half the population dead | 
+Cure allocation +0.5
+Actions arrive as news headlines, so the player always knows why a country just got harder.
+3. The cure.
+The world has 340 research facilities, 2 to 10 per country. Rich countries hold the most; Bolivia has 2.
+Each facility can put about $1,147 a day into the cure. How much a country actually spends depends on severity, lethality and how important the infected countries are.
+Progress is money spent against a cure requirement. Genetic Hardening and symptoms such as Coma raise the requirement or slow the work. Genetic ReShuffle wipes out part of what has been spent.
+Deaths break a country's research capacity. A destroyed government contributes nothing.
+Warnings appear at 25%, 50%, 75%, 95% and 100%.
+At 100% the cure is flown round the world and the infected are healed. When none are left, you lose. Raising the cure requirement after that point can still pull the bar back under 100%.
+There is a second way to lose: the disease kills its hosts faster than it spreads and dies out with healthy people still alive.
+Plague types, genes and difficulty
+Replay value comes from seven standard plague types that share the same trees but each break one rule (wiki: List of diseases). You unlock each by winning with the one before it on Normal or harder.
+ | 
+Plague | 
+The rule it breaks | 
+Unique ability
+ | 
+Bacteria | 
+None; the all-round starter | 
+Bacterial Resilience: general climate resistance
+ | 
+Virus | 
+Mutates constantly and costs DNA to devolve | 
+Viral Instability: even more mutation
+ | 
+Fungus | 
+Spores struggle to cross borders | 
+Spore Burst: seeds a new country directly
+ | 
+Parasite | 
+No passive DNA from infecting people | 
+Symbiosis: lowers severity to stay hidden
+ | 
+Prion | 
+Very slow and subtle | 
+Neural Atrophy: delays and slows cure research
+ | 
+Nano-Virus | 
+Cure starts on day one, but needs 2.5x the work | 
+Code interception abilities that stall the cure
+ | 
+Bio-Weapon | 
+Lethality rises on its own | 
+Abilities that hold lethality down
+Four paid special plagues reuse the map with different rules: Neurax Worm (mind control), Necroa Virus (zombies), Simian Flu (intelligent apes) and Shadow Plague (a vampire).
+Genes. Before a game you slot in up to five passive perks, one per category, earned by winning games. Examples: more DNA from orange bubbles, transmissions that never rise in price, a bonus in every environment type.
+Difficulty changes how the humans behave, described in the game's own joke terms (Reviewed, GamersDecide):
+ | 
+Level | 
+Hand washing | 
+Doctors | 
+Sick people | 
+Extra
+ | 
+Casual | 
+Nobody | 
+Do not work | 
+Get hugs | 
+ | 
+Normal | 
+67.3% of people | 
+Work 3 days a week | 
+Are ignored | 
+ | 
+Brutal | 
+Compulsive | 
+Never go home | 
+Locked in prison | 
+ | 
+Mega Brutal | 
+Compulsive | 
+Invest in research | 
+Locked in prison | 
+Random medical checks; symptoms cost more as infection grows; very fast cure
+A separate Cure Mode, added in 2020, flips the game: you run the health response with quarantines, contact tracing and vaccine research.
+Why it works as a game
+These are my reading of the design, not statements from the developer.
+One clear tension. Every purchase is a bet on stealth against speed. Three bars are enough to express it.
+One currency with rising prices. You can never afford everything, so each run forces a build.
+A world that reacts and tells you so. News headlines turn hidden numbers into a story: a port closes, a government falls.
+A map with choke points. Islands and closed borders create the moments players remember.
+Something to do with your hands. Bubbles fill the waiting time and reward attention.
+Tilted in the player's favour. Universal vulnerability and instant worldwide mutation are unrealistic, and the game is better for them.
+Short sessions. A full run fits in a lunch break.
+Variety from rule changes, not new content. Each plague type alters one rule of the same game.
+What Plague Inc. never shows is a single person catching the disease. That gap is the opening for our game.
+Carrying it into our game
+Keep Plague Inc.'s loop (earn points, evolve, race the cure) and replace its country counters with people you can watch. Everything below is a proposal to argue with tonight.
+ | 
+Plague Inc. system | 
+Street-level version
+ | 
+Country with three counters | 
+Buildings and people. Each person has a home, a workplace or school, and places they visit
+ | 
+Infectivity | 
+Chance of passing it on per minute spent in the same building as a carrier
+ | 
+Land, air and sea routes | 
+Roads, buses and trains inside a town; motorways, airports and ports between towns
+ | 
+Air transmission | 
+Infects across a whole room and lingers after the carrier leaves
+ | 
+Contact or germs (your restaurant example) | 
+Carrier contaminates a venue; later visitors can catch it for a few hours
+ | 
+Water transmission | 
+A shared water supply exposes a whole neighbourhood
+ | 
+Bird, rodent, livestock, wildlife | 
+Animal carriers: birds cross between towns ignoring roads, rats move building to building, livestock sits on farms
+ | 
+Severity | 
+Sick people stay home, so fewer contacts, and doctors start noticing
+ | 
+Lethality | 
+Carriers die and stop moving
+ | 
+Government actions | 
+Venues close, roads are blocked, testing sites open, lockdown keeps people at home
+ | 
+Cure | 
+Same progress bar; hospitals and labs are buildings you can see
+ | 
+DNA bubbles | 
+Pop on the first case in a new street, district or town
+ | 
+Infection trail (your idea) | 
+Every infection stores who gave it to whom, where and when; draw it as a line on the map and as a family tree of cases
+The hard part is scale. Plague Inc. can cover 8 billion people because it never simulates one. Simulating individuals limits how many we can run at once. My suggestion:
+Version one is a single town of roughly 5,000 to 20,000 people, fully simulated.
+For a massive map later, simulate individuals only near the camera and near active cases, and fall back to Plague Inc. style counters everywhere else.
+Map data and licence. OpenStreetMap publishes road and building outlines for most of the world under the Open Database License (ODbL). What that means for a paid game with map-pack DLC, per the OSM copyright page and the OSMF Licence FAQ:
+Commercial use is allowed and there are no fees for the data.
+Credit is required. Show \"© OpenStreetMap contributors\" and say the data is under the ODbL; the attribution guidelines have a section for games.
+The game itself stays ours. Code, art and the rendered game can carry any terms we like.
+Share-alike applies to the data. If we enhance the map data (for example adding building heights or fixing roads), anyone who has the game can ask for that improved dataset under the ODbL. Our simulated people, kept as separate data, should not fall under this, but this is the line to get checked.
+Their servers are not ours to use. OSM's own map tiles and API are not for commercial apps, so we download the data and host or bundle it ourselves.
+This is a reading of the licence, not legal advice; get it confirmed before charging for anything.
+Our own identity. Borrow the mechanics, but use our own names, trait list and art.
+Still open before building:
+Download the London map data and see how the real buildings look. Most heights in England will have to be guessed.
+Search the UK trade mark register for Point of Contact.
+Get the OpenStreetMap share-alike point confirmed before charging for anything.
+Sources
+Game numbers come from the community wikis, which anyone can edit, so treat exact values as close rather than certain.
+Plague Inc. Wiki: Statistics (infectivity, severity, lethality)
+Plague Inc. Wiki: Symptoms
+Plague Inc. Wiki: Cure
+Plague Inc. Wiki: DNA Points
+Plague Inc. Wiki: List of government actions
+Plague Inc. Wiki: Starting Country guide
+Plague Inc. Wiki: List of diseases
+Plague Inc. Wiki: Disease X stat list
+Plague Inc. Fandom Wiki: Transmissions
+Plague Inc. Fandom Wiki: Abilities
+CDC Public Health Matters: interview with James Vaughan
+The Escapist: The Pathology of Plague Inc.
+CMU ETC Press: Plague Inc: Evolved case study
+App Store: Meet the Developer, James Vaughan
+Reviewed: Plague Inc. review (difficulty descriptions)
+GamersDecide: Plague Inc. difficulties explained

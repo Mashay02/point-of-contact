@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skill tree</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+body{margin:0}
+.l{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B8}
+.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ct{font-size:11px;color:#9AA6B8}
+.sg{font-family:'Space Grotesk',sans-serif;font-weight:700}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; box-sizing: border-box; padding: 20px 24px; background-color: #0A0E15; background-image: radial-gradient(#182132 1px, transparent 1px); background-size: 22px 22px; font-family: Inter, system-ui, sans-serif; color: #EEF2F7; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="Main.dc.html" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid #2A3447; border-radius: 10px; background: rgba(14,19,29,.92); font-size: 12px; font-weight: 600; text-decoration: none; color: #EEF2F7">
+<svg width="14" height="14" viewBox="0 0 24 24" class="ic" style="stroke-width: 2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Back to map</a>
+<h1 class="sg" style="margin: 0; font-size: 26px">Skill tree</h1>
+<span style="flex: 1"></span>
+<span class="l">Points to spend</span>
+<span class="sg" style="font-size: 26px; color: #FF8A70">37</span>
+</div>
+
+<div style="flex: 1; display: flex; gap: 24px; min-height: 0">
+
+<div style="width: 190px; flex: none; display: flex; flex-direction: column; gap: 12px">
+<span class="l">Pick a branch</span>
+<sc-for list="{{ hubs }}" as="h" hint-placeholder-count="4">
+<button onClick="{{ h.pick }}" style="height: 118px; padding: 12px 14px; border-radius: 16px; border: 2px solid {{h.bc}}; background: {{h.bg}}; color: {{h.col}}; box-shadow: {{h.glow}}; display: flex; flex-direction: column; justify-content: space-between; text-align: left; cursor: pointer; font-family: Inter, sans-serif">
+<svg width="34" height="34" viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="{{ h.d }}"></path></svg>
+<span style="display: flex; flex-direction: column; gap: 2px"><span class="sg" style="font-size: 18px; color: #EEF2F7">{{h.name}}</span><span style="font-size: 11px; color: #9AA6B8">{{h.owned}}</span></span>
+</button>
+</sc-for>
+</div>
+
+<div style="flex: 1; min-width: 0; border: 1px solid #2A3447; border-radius: 16px; background: rgba(14,19,29,.6); padding: 18px 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="sg" style="font-size: 20px">{{hubName}}</span><span class="ct">{{hubSub}}</span></div>
+<div style="position: relative; width: 655px; height: 392px; align-self: center; margin: 30px 0 26px">
+<sc-for list="{{ segs }}" as="s" hint-placeholder-count="1">
+<div style="position: absolute; left: {{s.l}}px; top: {{s.t}}px; width: {{s.w}}px; height: {{s.h}}px; background: {{s.c}}; border-radius: 1px"></div>
+</sc-for>
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="7">
+<div style="position: absolute; left: {{n.x}}px; top: {{n.y}}px; width: 100px; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center">
+<button aria-label="{{ n.aria }}" onClick="{{ n.pick }}" style="width: 64px; height: 64px; padding: 0; border-radius: 18px; border: 2px solid {{n.bc}}; background: {{n.bg}}; color: {{n.col}}; box-shadow: {{n.glow}}; outline: 2px solid {{n.ring}}; outline-offset: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="32" height="32" viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="{{ n.d }}"></path></svg>
+</button>
+<span style="font-size: 12px; font-weight: 600; color: {{n.nameCol}}">{{n.name}}</span>
+<span class="ct">{{n.label}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 18px; font-size: 11px; color: #9AA6B8">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FF4D3D"></span>Owned</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; box-sizing: border-box; border: 2px solid #FF6A4D"></span>Can buy now</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; box-sizing: border-box; border: 2px solid #2A3447"></span>Locked until a skill before it is owned</span>
+</div>
+</div>
+
+<div style="width: 270px; flex: none; box-sizing: border-box; padding: 18px; border: 1px solid #2A3447; border-radius: 16px; background: rgba(14,19,29,.94); display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 56px; height: 56px; flex: none; border-radius: 16px; border: 2px solid #FF6A4D; background: #1C1416; color: #FF8A70; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="{{ selD }}"></path></svg></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="l">{{hubName}}</span><span class="sg" style="font-size: 20px">{{selName}}</span></div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.5">{{selDesc}}</p>
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #2A3447; padding-top: 14px; font-size: 13px">
+<span style="display: flex; justify-content: space-between; gap: 10px"><span style="color: #9AA6B8">Cost</span><span style="font-weight: 600">{{selCost}}</span></span>
+<span style="display: flex; justify-content: space-between; gap: 10px"><span style="color: #9AA6B8">Needs</span><span style="font-weight: 600; text-align: right">{{selNeeds}}</span></span>
+</div>
+<span style="flex: 1"></span>
+<button class="sg" style="height: 46px; border: 0; border-radius: 10px; background: {{btnBg}}; color: {{btnCol}}; font-size: 15px; cursor: pointer">{{btnLabel}}</button>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+var self = this;
+var st = this.state || {};
+var hi = st.hub == null ? 0 : st.hub;
+var si = st.sel == null ? 1 : st.sel;
+var HUBS = [
+{name: 'Airways', sub: 'Spreads through the air', sk: [
+['Coughing', 'M4 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21c0-4 2-6 5-6 2 0 3.5 1 4.5 2.5M14 9h3M15 5l3-1.5M15 13l3 1.5M20 9h1', 'own', 0, 'Carriers cough, passing it to people close by. The first step beyond close contact.'],
+['Sneezing', 'M3 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0M2 21c0-4 2-5.5 5-5.5 2 0 3.5.8 4.5 2.5M14 9h.01M17 6h.01M17.5 11h.01M20.5 8h.01M21 13h.01M20 4h.01', 'av', 6, 'Carriers infect anyone within a few metres, even people they never speak to. Buses and pubs become far more dangerous.'],
+['Deep cough', 'M12 3v9M12 12c-1.5-2-3-3-4.5-3C5 9 3 13 3 17c0 2 1 3 2.5 3S9 19 9 17v-3M12 12c1.5-2 3-3 4.5-3C19 9 21 13 21 17c0 2-1 3-2.5 3S15 19 15 17v-3', 'av', 5, 'A heavier cough spreads more inside homes and workplaces, but more carriers end up at the GP.'],
+['Lingering air', 'M7 17a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5a4.25 4.25 0 0 1 .5 8.5zM9 21h.01M13 21h.01M17 21h.01', 'lk', 12, 'It hangs in a room after the carrier leaves, so later visitors can still catch it.'],
+['Crowds', 'M9.5 8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M7 20c0-3.5 2-5.5 5-5.5s5 2 5 5.5M3 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 18c0-2 1-3.5 3-3.500M22 18c0-2-1-3.5-3-3.5', 'lk', 10, 'Spreads much faster wherever people pack together: match days, rush hour, the school gate.'],
+['Vents', 'M4 5h16v14H4zM8 9h8M8 12h8M8 15h8', 'lk', 11, 'Travels through shared ventilation, so one carrier can reach a whole office block or block of flats.'],
+['Airborne', 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7a2.5 2.5 0 1 1-2.5 2.5', 'lk', 20, 'Fully airborne. It drifts between buildings and along whole streets.']]},
+{name: 'Touch', sub: 'Hands, surfaces and food', sk: [
+['Dirty hands', 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1V4a1.5 1.5 0 0 1 3 0v7m0-5.5a1.5 1.5 0 0 1 3 0V13m0-3a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.8-2.4L5 15.5a1.6 1.6 0 0 1 2.5-2z', 'av', 4, 'Passes on by handshakes and shared objects, even in a short meeting.'],
+['Surfaces', 'M7.5 3h9a1.5 1.5 0 0 1 1.5 1.5V21H6V4.5A1.5 1.5 0 0 1 7.5 3zM14.5 12h.01M3 21h18', 'lk', 7, 'Survives for hours on door handles, counters and railings.'],
+['Shared food', 'M7 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0M10.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 4v6a1.5 1.5 0 0 0 3 0V4M4.5 11.5V20', 'lk', 8, 'A carrier who handles food can infect a whole restaurant or canteen.'],
+['Cash and cards', 'M3 6h18v12H3zM3 10h18M7 15h4', 'lk', 9, 'Every till and card reader becomes a hand-off point.'],
+['Public transport', 'M5 5h14a1 1 0 0 1 1 1v11H4V6a1 1 0 0 1 1-1zM4 12h16M8 17v2M16 17v2M8 15h.01M16 15h.01M12 5v7', 'lk', 10, 'Lingers on bus poles and train seats, carrying it across town.'],
+['Takeaways', 'M6 8h12l-1 13H7zM9 8V6a3 3 0 0 1 6 0v2', 'lk', 9, 'Delivered food takes it into homes the carrier never visits.'],
+['Water supply', 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11zM9.5 15a2.5 2.5 0 0 0 2.5 2.5', 'lk', 22, 'Gets into shared water and exposes a whole neighbourhood at once.']]},
+{name: 'Animals', sub: 'City wildlife and pets', sk: [
+['Rats', 'M3 15c0-4 3-6.5 7-6.5 3.5 0 6 1.5 8 4l3 1.5-1.5 2H6a3 3 0 0 1-3-1zM10 7.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 13h.01M3 15c-1.5 0-2 1.5-1 3s3 2 5 2', 'av', 5, 'Rats carry it from building to building, ignoring doors and lockdowns.'],
+['Pigeons', 'M15 6a2.5 2.5 0 0 1 5 0l1.5 1H20c0 6-3 10-8 10H8l-5 3 3-6c0-4 3-7 7-7 .7 0 1.4.1 2 .3M11 17v4M14 17v4M17.5 6h.01', 'lk', 8, 'Pigeons spread it across parks, squares and whole districts.'],
+['Pets', 'M4 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 12c-3 0-5 2.5-5 5 0 1.5 1 2.5 2.5 2.5 1 0 1.5-.5 2.500-.5s1.5.5 2.5.5c1.5 0 2.5-1 2.5-2.5 0-2.5-2-5-5-5z', 'lk', 8, 'Dogs and cats pass it between households, and between dog walkers.'],
+['Fleas', 'M8 13a4 5 0 1 0 8 0a4 5 0 1 0-8 0M12 8V5M10 5h4M8 11L4 9M8 14H3M8 17l-4 2M16 11l4-2M16 14h5M16 17l4 2', 'lk', 10, 'Fleas move it between animals and people in the same building.'],
+['Foxes', 'M4 3l4 5h8l4-5 1 9-9 9-9-9zM9 13h.01M15 13h.01M11 17.5h2', 'lk', 9, 'Foxes roam at night and carry it between neighbourhoods.'],
+['Bins', 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6', 'lk', 9, 'Bins and rubbish become meeting points for every carrier animal.'],
+['Species jump', 'M4 8h13l-3-3M20 16H7l3 3', 'lk', 20, 'Passes freely between animals and people, so it can return to an area that was cleared.']]},
+{name: 'Stealth', sub: 'Harder to notice and trace', sk: [
+['Slow onset', 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3.5 2', 'av', 5, 'Carriers go longer before any symptoms show, so they keep to their routine.'],
+['Mild cases', 'M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 11v6', 'lk', 8, 'Fewer ill people bother going to the GP, so suspicion rises more slowly.'],
+['Looks like a cold', 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M4 4l16 16', 'lk', 8, 'Doctors mistake it for a common cold and send people home.'],
+['Hard to test', 'M9 3h6M10 3v6l-4.5 8.5A2.5 2.5 0 0 0 7.700 21h8.600a2.5 2.5 0 0 0 2.2-3.5L14 9V3M4 4l16 16', 'lk', 11, 'Tests take longer to develop, which delays the official response.'],
+['False negatives', 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9 9l6 6M15 9l-6 6', 'lk', 10, 'Some infected people test clear and go straight back out.'],
+['Scrambled trail', 'M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0M9 4v2M4 9h2M15 20v-2M20 15h-2', 'lk', 12, 'Contact tracers lose the thread and follow the trail back more slowly.'],
+['Mutation', 'M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9M8.5 6h7M8.5 18h7M10 12h4', 'lk', 22, 'Changes fast enough to set back vaccine research.']]}
+];
+var POS = [[0, 150], [185, 85], [185, 215], [370, 20], [370, 150], [370, 280], [555, 150]];
+var EDGES = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [3, 6], [4, 6], [5, 6]];
+var hub = HUBS[hi];
+var sk = hub.sk;
+var hubs = HUBS.map(function (h, i) {
+var on = i === hi;
+var n = h.sk.filter(function (s) { return s[2] === 'own'; }).length;
+return { name: h.name, d: h.sk[0][1], owned: n + ' of 7 owned', bc: on ? '#FF6A4D' : '#2A3447', bg: on ? '#1C1416' : '#0F141D', col: on ? '#FF8A70' : '#9AA6B8', glow: on ? '0 0 24px rgba(255,77,61,.35)' : 'none', pick: function () { self.setState({ hub: i, sel: 0 }); } };
+});
+var nodes = sk.map(function (s, i) {
+var t = s[2];
+var label = t === 'own' ? 'Owned' : t === 'av' ? s[3] + ' pts' : 'Locked';
+return { name: s[0], d: s[1], x: POS[i][0], y: POS[i][1], label: label, aria: s[0] + ', ' + label,
+bg: t === 'own' ? '#FF4D3D' : t === 'av' ? '#1C1416' : '#0F141D',
+bc: t === 'own' ? '#FF8A70' : t === 'av' ? '#FF6A4D' : '#2A3447',
+col: t === 'own' ? '#1A0705' : t === 'av' ? '#FF8A70' : '#66728A',
+glow: t === 'own' ? '0 0 26px rgba(255,77,61,.55)' : 'none',
+ring: i === si ? '#EEF2F7' : 'transparent',
+nameCol: t === 'lk' ? '#9AA6B8' : '#EEF2F7',
+pick: function () { self.setState({ hub: hi, sel: i }); } };
+});
+var segs = [];
+EDGES.forEach(function (e) {
+var a = POS[e[0]], b = POS[e[1]];
+var c = sk[e[0]][2] === 'own' ? '#FF6A4D' : '#2A3447';
+var sx = a[0] + 82, sy = a[1] + 32, ex = b[0] + 18, ey = b[1] + 32, mx = Math.round((sx + ex) / 2);
+segs.push({ l: sx, t: sy - 1, w: mx - sx, h: 2, c: c });
+segs.push({ l: mx - 1, t: Math.min(sy, ey) - 1, w: 2, h: Math.abs(ey - sy) + 2, c: c });
+segs.push({ l: mx, t: ey - 1, w: ex - mx, h: 2, c: c });
+});
+var s = sk[si];
+var needs = EDGES.filter(function (e) { return e[1] === si; }).map(function (e) { return sk[e[0]][0]; });
+var t = s[2];
+return { hubs: hubs, nodes: nodes, segs: segs, hubName: hub.name, hubSub: hub.sub,
+selName: s[0], selD: s[1], selDesc: s[4],
+selCost: t === 'own' ? 'Already owned' : s[3] + ' points',
+selNeeds: needs.length ? needs.join(' or ') : 'Nothing, it starts the branch',
+btnLabel: t === 'own' ? 'Owned' : t === 'av' ? 'Evolve for ' + s[3] + ' points' : 'Locked',
+btnBg: t === 'av' ? '#FF4D3D' : '#2A3447', btnCol: t === 'av' ? '#1A0705' : '#C3CBD8' };
+}
+}
+</script>
+</body>
+</html>
