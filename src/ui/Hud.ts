@@ -143,7 +143,10 @@ export class Hud {
       el.pointsSub.textContent = started ? 'Earned at milestones' : 'Patient zero costs points';
       this.lastMinute = -1; // the panels below change the moment patient zero is picked, even if paused
     }
-    const minute = Math.floor(sim.time);
+    // At speed the clock would change dozens of times a second and the whole bar would shimmer,
+    // so the readouts tick in bigger steps: every 10 game minutes at 16x, every 2 at 4x.
+    const step = sim.speed === 3 ? 10 : sim.speed === 2 ? 2 : 1;
+    const minute = Math.floor(sim.time / step) * step;
     if (minute !== this.lastMinute) {
       this.lastMinute = minute;
       el.day.textContent = `Day ${dayNumber(sim.time)} · ${dayName(sim.time)}`;
