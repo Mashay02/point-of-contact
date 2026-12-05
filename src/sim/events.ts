@@ -34,31 +34,35 @@ export interface EventDef {
   lands?: string;
 }
 
+/** What a missed GP or lab threat costs. */
+export const GP_SUSPICION = 8;
+export const LAB_VACCINE = 3;
+
 export const EVENTS: Record<EventKind, EventDef> = {
   case: { threat: false, cost: 0, hours: 5, action: 'Cash in the cluster' },
   crowd: { threat: false, cost: 0, hours: 4, action: 'Spreads 3× here for 3 h' },
-  gp: { threat: true, cost: 2, hours: 6, action: 'Lose the notes', lands: 'Suspicion +12' },
-  lab: { threat: true, cost: 4, hours: 6, action: 'Sabotage it', lands: 'Vaccine +6%' },
+  gp: { threat: true, cost: 2, hours: 6, action: 'Lose the notes', lands: `Suspicion +${GP_SUSPICION}` },
+  lab: { threat: true, cost: 4, hours: 6, action: 'Sabotage it', lands: `Vaccine +${LAB_VACCINE}%` },
   testing: { threat: true, cost: 3, hours: 5, action: 'Rig the results', lands: 'Tracers sweep the area' },
 };
 
 /** Points for a cluster from an older save, which did not record its size. */
-export const CASE_POINTS = 3;
+export const CASE_POINTS = 2;
 /** Points for turning a crowd into a hotspot, on top of the spread. */
-export const CROWD_POINTS = 2;
+export const CROWD_POINTS = 1;
 /**
- * Game minutes between cluster chances, at least, at normal speed. Fast forward stretches it
- * (x1.5 at 4x, x2.5 at 16x), so they stay an occasional event rather than a stream of clicks.
+ * Game minutes between cluster chances, at least. The same at every game speed, so a game
+ * plays out the same however fast it is watched.
  */
-export const CASE_GAP = 6 * 60;
-/** A cluster needs this many cases at one place within the last CLUSTER_HOURS; it is worth 2 + that many points, up to CLUSTER_MAX. */
+export const CASE_GAP = 12 * 60;
+/** A cluster needs this many cases at one place within the last CLUSTER_HOURS; it is worth a point per case, up to CLUSTER_MAX. */
 export const CLUSTER_MIN = 2;
 export const CLUSTER_HOURS = 8;
-export const CLUSTER_MAX = 8;
+export const CLUSTER_MAX = 3;
 /** How many of each side can be on the map at once. */
 export const MAX_CASES = 1;
 export const MAX_THREATS = 2;
 /** Chance each game hour that each threat turns up, when it can. */
-export const THREAT_ODDS: Partial<Record<EventKind, number>> = { gp: 0.07, lab: 0.1, testing: 0.06, crowd: 0.05 };
+export const THREAT_ODDS: Partial<Record<EventKind, number>> = { gp: 0.07, lab: 0.06, testing: 0.06, crowd: 0.05 };
 /** How far a testing sweep reaches, in metres. */
 export const SWEEP_RADIUS = 300;

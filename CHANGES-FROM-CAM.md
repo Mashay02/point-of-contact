@@ -29,16 +29,16 @@ dots on the map. The V key cycles it.
 Cards pop up pinned to real places, each on a clock:
 
 - **Threats** (lose if ignored, pay points to stop):
-  - GP asking questions: 2 pts to stop, else Suspicion +12.
-  - Lab near a breakthrough: 4 pts, else Vaccine +6%.
+  - GP asking questions: 2 pts to stop, else Suspicion +8.
+  - Lab near a breakthrough: 4 pts, else Vaccine +3%.
   - Testing site: 3 pts, else tracers sweep 300 m round it.
 - **Chances** (earn points):
   - **Cluster**: when several cases happen at one non-home place within 8 game hours. It's worth
-    2 points plus 1 per case, up to 8.
-  - **Crowd**: +2 points, and contact there counts triple for 3 hours.
-- **Rarity**: at most 1 cluster and 2 threats on the map at once. The gap between clusters
-  stretches at fast forward (x1.5 at 4x, x2.5 at 16x), so at 16x one shows up about every
-  15–25 real seconds, not every new case.
+    1 point per case, up to 3.
+  - **Crowd**: +1 point, and contact there counts triple for 3 hours.
+- **Rarity**: at most 1 cluster and 2 threats on the map at once. Clusters are at least
+  12 game hours apart, the same at every game speed, so a game plays out the same however
+  fast it is watched.
 - **Animation**: on arrival, the stem grows and the card springs out. On a click, a ring and
   sparks burst out and "+N" arcs into the points total, which bumps. When one runs out it sinks
   and fades. With `prefers-reduced-motion` on, these animations are mostly switched off.
@@ -95,3 +95,13 @@ New code is in `src/uk/`. The data is `public/uk/uk.json`, built by `tools/uk/bu
 - **Static hosting**: the head-to-head page needs that dev server, so it won't work on GitHub
   Pages alone. The street game and `uk.html` work anywhere.
 - `SkillTree.ts` gained `openWith(mode)` / `refresh()` so the UK pages can reuse it.
+
+## 6. Changes made when merging into main
+
+- Bus riders and people waiting at stops are kept in a fixed order, so a loaded game carries on
+  exactly as the original would have.
+- Clusters no longer depend on the game speed.
+- Rebalanced against main with the headless audit: street spread raised (`STREET_SEEN` 36) to
+  make up for drivers, and event rewards and penalties trimmed so clicking every event nets
+  about the same points as before events existed.
+- Manchester's buses are yellow.

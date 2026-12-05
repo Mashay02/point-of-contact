@@ -22,6 +22,8 @@ const MAX_CARS = 900;
 const MAX_SPIN = 14;
 
 const BUS_RED = 0x9e1022;
+/** Manchester's buses are yellow. */
+const BUS_YELLOW = 0xe0b020;
 /** Die-cast colours for cars; vans are white. None of them red, so red stays the disease's. */
 const CAR_COLOURS = [0x1f4d3a, 0x1c2f5a, 0xd9cfae, 0x9aa3ad, 0xc8a032, 0x2a2a2a, 0x2d6e73, 0x5a3a5e];
 const VAN_WHITE = 0xe6e3da;
@@ -94,7 +96,7 @@ export class Vehicles {
       return mesh;
     };
     const busBody = inst(this.busKit.body, paint, nb);
-    for (let i = 0; i < nb; i++) busBody.setColorAt(i, this.c.set(BUS_RED));
+    for (let i = 0; i < nb; i++) busBody.setColorAt(i, this.c.set(sim.pack.id.startsWith('manchester') ? BUS_YELLOW : BUS_RED));
     this.busMeshes.push(busBody, inst(this.busKit.trim, cream, nb), inst(this.busKit.dark, rubber, nb), inst(this.busKit.chrome, chrome, nb), inst(this.busKit.lamp, lamp, nb), inst(this.busKit.tail, tail, nb));
     this.busGlass = inst(this.busKit.glass, glass, nb);
     this.busGlass.setColorAt(0, this.glassColour);

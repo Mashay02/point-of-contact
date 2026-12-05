@@ -11,7 +11,7 @@ import { SKILLS, prerequisites } from './skills';
 import { spreadProfile } from './profile';
 import * as news from './news';
 import { DIFFICULTIES, type Difficulty, type DifficultyId } from './difficulty';
-import { EVENTS, CASE_GAP, CASE_POINTS, CLUSTER_HOURS, CLUSTER_MAX, CLUSTER_MIN, CROWD_POINTS, MAX_CASES, MAX_THREATS, SWEEP_RADIUS, THREAT_ODDS, type EventKind, type MapEvent } from './events';
+import { EVENTS, GP_SUSPICION, LAB_VACCINE, CASE_GAP, CASE_POINTS, CLUSTER_HOURS, CLUSTER_MAX, CLUSTER_MIN, CROWD_POINTS, MAX_CASES, MAX_THREATS, SWEEP_RADIUS, THREAT_ODDS, type EventKind, type MapEvent } from './events';
 
 // The simulation: a game clock, and everyone moving between places on their routine.
 // It knows nothing about how it is drawn. The renderer reads the typed arrays below.
@@ -109,7 +109,7 @@ const THRESHOLDS: [number, number][] = [
  * map. Now every jump lands in range, at these odds, so they work the same on any map.
  */
 /** How many real pass-bys in the street each sampled one stands for. */
-const STREET_SEEN = 30;
+const STREET_SEEN = 36;
 const PIGEON_LANDS = 0.29;
 const FOX_LANDS = 0.85;
 
@@ -646,7 +646,7 @@ export class Simulation {
       }
     }
     // People at a stop get on their bus; anyone kept waiting too long gives up and walks.
-    for (const pid of [...this.waiters]) {
+    for (const pid of [...this.waiters].sort((a, b) => a - b)) {
       if (this.trips[pid]) continue; // still walking to the stop
       const b = this.waitBus[pid], k = this.waitStop[pid];
       if (busPose[b].stop === k && this.riders[b].length < BUS_SEATS) {
@@ -686,7 +686,10 @@ export class Simulation {
     this.alightStop[pid] = alight;
     this.rideDest[pid] = dest;
     this.mode[pid] = Mode.Bus;
-    this.riders[b].push(pid);
+    const list = this.riders[b];
+    let at = list.length;
+    while (at > 0 && list[at - 1] > pid) at--;
+    list.splice(at, 0, pid); // kept in id order, so a loaded game has the same order
     this.boardAt[pid] = this.time; this.boardX[pid] = this.x[pid]; this.boardY[pid] = this.y[pid];
     this.x[pid] = this.busPose[b].x; this.y[pid] = this.busPose[b].y;
   }
@@ -703,6 +706,8 @@ export class Simulation {
     this.waitBus[pid] = -1;
     this.waitStop[pid] = -1;
     this.waitSince[pid] = Infinity;
+    this.alightStop[pid] = -1;
+    this.rideDest[pid] = -1;
   }
 
   /** Waiting at a bus stop (for the person card): the bus number, or null. */
@@ -735,6 +740,7 @@ export class Simulation {
     if (i >= 0) list.splice(i, 1);
     this.onBus[pid] = -1;
     this.alightStop[pid] = -1;
+    this.rideDest[pid] = -1;
     this.mode[pid] = Mode.Foot;
   }
 
@@ -961,8 +967,7 @@ export class Simulation {
 
   /** Now and then, where cases have bunched up at one place: a cluster to cash in, worth more the bigger it is. */
   private clusterStep() {
-    const stretch = this.speed === 3 ? 2.5 : this.speed === 2 ? 1.5 : 1;
-    if (this.time - this.lastCaseAt < CASE_GAP * stretch || this.events.filter((e) => e.kind === 'case').length >= MAX_CASES) return;
+    if (this.time - this.lastCaseAt < CASE_GAP || this.events.filter((e) => e.kind === 'case').length >= MAX_CASES) return;
     if (!this.rng.chance(0.35)) return;
     const since = this.time - CLUSTER_HOURS * 60, count = new Map<number, number>();
     let last = -1;
@@ -976,7 +981,7 @@ export class Simulation {
     if (best < 0 || n < CLUSTER_MIN) return;
     for (let i = this.log.length - 1; i >= 0; i--) if (this.log[i].where === best) { last = this.log[i].to; break; }
     this.lastCaseAt = this.time;
-    this.addEvent('case', best, last, Math.min(CLUSTER_MAX, 2 + n));
+    this.addEvent('case', best, last, Math.min(CLUSTER_MAX, n));
   }
 
   /** Places of the most recent infections away from home, newest first. */
@@ -1038,10 +1043,10 @@ export class Simulation {
       if (gone || !EVENTS[e.kind].threat) continue;
       this.eventsMissed++;
       if (e.kind === 'gp') {
-        this.suspicion = Math.min(100, this.suspicion + 12);
+        this.suspicion = Math.min(100, this.suspicion + GP_SUSPICION);
         if (this.suspicion >= 100) this.detect();
       } else if (e.kind === 'lab') {
-        if (this.time >= this.vaccineStartAt) this.vaccine = Math.min(100, this.vaccine + 6);
+        if (this.time >= this.vaccineStartAt) this.vaccine = Math.min(100, this.vaccine + LAB_VACCINE);
       } else if (e.kind === 'testing') {
         const c = this.places[e.place], r2 = SWEEP_RADIUS * SWEEP_RADIUS;
         let n = 0;
